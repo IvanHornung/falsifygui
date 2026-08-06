@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Meridian Accounts &mdash; Account created</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Meridian Accounts</div>
+  </header>
+
+  <main class="layout single-column">
+    <section class="form-panel">
+      <div class="alert alert-success" role="status">Account created successfully.</div>
+      <dl class="summary">
+        <dt>Account type</dt><dd>{{ task.account_type }}</dd>
+        <dt>Full name</dt><dd>{{ record.full_name }}</dd>
+        <dt>Email</dt><dd>{{ record.email }}</dd>
+        {% if record.organization_name %}
+        <dt>Organization</dt><dd>{{ record.organization_name }}</dd>
+        {% endif %}
+        <dt>Record ID</dt><dd>{{ record.id }}</dd>
+      </dl>
+    </section>
+  </main>
+</body>
+</html>

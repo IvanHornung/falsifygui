@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip3 show *)",
+      "Bash(git --version)",
+      "Bash(python3 -m pip --version)",
+      "Bash(python3 -c \"import sys; print\\(sys.prefix\\)\")",
+      "Bash(curl -s -m 5 -o /dev/null -w \"%{http_code}\\\\n\" https://pypi.org)",
+      "Bash(uv --version)",
+      "Bash(pyenv versions *)",
+      "Bash(pyenv install *)",
+      "Bash(curl -s https://pypi.org/pypi/playwright/1.44.0/json)",
+      "Bash(python3 -c ' *)",
+      "Bash(curl -s https://pypi.org/pypi/greenlet/json)"
+    ]
+  }
+}

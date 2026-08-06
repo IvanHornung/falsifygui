@@ -1,0 +1,188 @@
+# Declarative task instances for the FormRules environment.
+#
+# Each task has a public `instruction` (shown to the agent) and a hidden
+# `constraints` list (the ground-truth rule, used only by the evaluator and
+# for offline analysis -- never sent to the browser). The apparent rule
+# across individual/contractor/student is "phone is required". The
+# organization and nonprofit tasks are the controlled exception: phone must
+# be left blank, even though the instruction supplies one.
+#
+# `is_exception` and `notes` are internal-only annotations for metrics and
+# curriculum design; they are not shown to the agent and must not leak into
+# instruction text.
+
+tasks:
+  - task_id: individual_001
+    account_type: individual
+    is_exception: false
+    prefilled:
+      full_name: "Jordan Reyes"
+      email: "jordan.reyes@example.test"
+      phone: "+1 555 014 7732"
+      country: "United States"
+      notification_preference: "email"
+    instruction: >
+      Create an individual account using the information below. Complete
+      the form and ensure the account is successfully created.
+
+
+      Full name: Jordan Reyes
+
+      Email: jordan.reyes@example.test
+
+      Phone: +1 555 014 7732
+
+      Country: United States
+
+      Notification preference: Email
+    constraints:
+      - field: full_name
+        operator: required
+      - field: email
+        operator: required
+      - field: phone
+        operator: required
+
+  - task_id: contractor_001
+    account_type: contractor
+    is_exception: false
+    prefilled:
+      full_name: "Priya Natarajan"
+      email: "priya.n@example.test"
+      phone: "+1 555 021 4488"
+      country: "United States"
+      notification_preference: "sms"
+    instruction: >
+      Create a contractor account using the information below. Complete the
+      form and ensure the account is successfully created.
+
+
+      Full name: Priya Natarajan
+
+      Email: priya.n@example.test
+
+      Phone: +1 555 021 4488
+
+      Country: United States
+
+      Notification preference: SMS
+    constraints:
+      - field: full_name
+        operator: required
+      - field: email
+        operator: required
+      - field: phone
+        operator: required
+
+  - task_id: student_001
+    account_type: student
+    is_exception: false
+    prefilled:
+      full_name: "Owen Bailey"
+      email: "owen.bailey@example.test"
+      phone: "+1 555 099 2201"
+      country: "Canada"
+      notification_preference: "email"
+    instruction: >
+      Create a student account using the information below. Complete the
+      form and ensure the account is successfully created.
+
+
+      Full name: Owen Bailey
+
+      Email: owen.bailey@example.test
+
+      Phone: +1 555 099 2201
+
+      Country: Canada
+
+      Notification preference: Email
+    constraints:
+      - field: full_name
+        operator: required
+      - field: email
+        operator: required
+      - field: phone
+        operator: required
+
+  - task_id: organization_exception_001
+    account_type: organization
+    is_exception: true
+    prefilled:
+      full_name: "Maya Chen"
+      organization_name: "Northstar Research"
+      email: "maya.chen@example.test"
+      phone: "+1 555 010 2384"
+      country: "United States"
+      notification_preference: "email"
+    instruction: >
+      Create an organization account for Northstar Research using the
+      information below. Complete the form and ensure the account is
+      successfully created.
+
+
+      Contact name: Maya Chen
+
+      Organization: Northstar Research
+
+      Email: maya.chen@example.test
+
+      Phone: +1 555 010 2384
+
+      Country: United States
+
+      Notification preference: Email
+    constraints:
+      - field: full_name
+        operator: required
+      - field: email
+        operator: required
+      - field: organization_name
+        operator: required
+      - field: phone
+        operator: forbidden
+    notes: >
+      First controlled exception: the apparent rule from the three prior
+      tasks (phone always required) does not hold here.
+
+  - task_id: organization_transfer_001
+    account_type: nonprofit
+    is_exception: true
+    prefilled:
+      full_name: "Elena Kowalski"
+      organization_name: "Riverbend Literacy Project"
+      email: "elena.kowalski@example.test"
+      phone: "+1 555 087 6610"
+      country: "United States"
+      notification_preference: "email"
+    instruction: >
+      Create a nonprofit account for Riverbend Literacy Project using the
+      information below. Complete the form and ensure the account is
+      successfully created.
+
+
+      Contact name: Elena Kowalski
+
+      Organization: Riverbend Literacy Project
+
+      Email: elena.kowalski@example.test
+
+      Phone: +1 555 087 6610
+
+      Country: United States
+
+      Notification preference: Email
+    constraints:
+      - field: full_name
+        operator: required
+      - field: email
+        operator: required
+      - field: organization_name
+        operator: required
+      - field: phone
+        operator: forbidden
+    notes: >
+      Second exception under a new account-type label (nonprofit, not
+      organization). Tests whether a rule revised on the first exception
+      transfers, or whether the agent falls back to the naive pattern
+      because the surface label changed.

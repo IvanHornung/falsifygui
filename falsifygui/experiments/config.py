@@ -1,0 +1,92 @@
+"""Experiment configuration schema, loaded from YAML (configs/*.yaml).
+
+Mirrors the structure in the README's example configs. `--set key=value`
+CLI overrides (dotted paths) are applied on top of the loaded YAML before
+validation, so `condition` or `agent.max_steps` etc. can be tweaked per run
+without editing the file.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel
+
+
+class EnvironmentConfig(BaseModel):
+    name: str = "form_rules"
+    base_url: str = "http://127.0.0.1:8000"
+    feedback_level: Literal["sparse", "moderate", "explicit"] = "moderate"
+    reset_between_tasks: bool = True
+
+
+class TasksConfig(BaseModel):
+    order: list[str]
+    order_mode: Literal["fixed", "seeded_random"] = "fixed"
+
+
+class AgentConfig(BaseModel):
+    type: Literal["scripted", "llm"] = "scripted"
+    model_name: str | None = None
+    max_steps: int = 30
+
+
+class LoggingConfig(BaseModel):
+    output_dir: str
+    save_html_snapshots: bool = False
+    save_screenshots: bool = False
+    save_observations: bool = True
+
+
+class EvaluationConfig(BaseModel):
+    confidence_bins: int = 10
+    terminate_on_success: bool = True
+
+
+class ExperimentConfig(BaseModel):
+    experiment_name: str
+    condition: Literal["standard", "falsification"]
+    seed: int = 42
+    memory_mode: Literal["persistent", "reset_each_task"] = "persistent"
+
+    environment: EnvironmentConfig = EnvironmentConfig()
+    tasks: TasksConfig
+    agent: AgentConfig = AgentConfig()
+    logging: LoggingConfig
+    evaluation: EvaluationConfig = EvaluationConfig()
+
+
+def _set_dotted(data: dict, dotted_key: str, value: Any) -> None:
+    parts = dotted_key.split(".")
+    node = data
+    for part in parts[:-1]:
+        node = node.setdefault(part, {})
+    node[parts[-1]] = value
+
+
+def _coerce_scalar(value: str) -> Any:
+    if value.lower() in ("true", "false"):
+        return value.lower() == "true"
+    try:
+        return int(value)
+    except ValueError:
+        pass
+    try:
+        return float(value)
+    except ValueError:
+        pass
+    return value
+
+
+def load_config(path: str | Path, overrides: dict[str, str] | None = None) -> ExperimentConfig:
+    """Loads and validates an experiment config, applying dotted-path overrides.
+
+    `overrides` values are strings (as they arrive from the CLI, e.g.
+    `--set agent.max_steps=5`) and are coerced to bool/int/float/str.
+    """
+    raw = yaml.safe_load(Path(path).read_text())
+    for dotted_key, value in (overrides or {}).items():
+        _set_dotted(raw, dotted_key, _coerce_scalar(value))
+    return ExperimentConfig.model_validate(raw)

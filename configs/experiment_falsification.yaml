@@ -1,0 +1,34 @@
+experiment_name: form_rules_falsification
+condition: falsification
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: form_rules
+  base_url: http://127.0.0.1:8000
+  feedback_level: moderate
+  reset_between_tasks: true
+
+tasks:
+  order_mode: fixed
+  order:
+    - individual_001
+    - contractor_001
+    - student_001
+    - organization_exception_001
+    - organization_transfer_001
+
+agent:
+  type: scripted
+  model_name: null
+  max_steps: 30
+
+logging:
+  output_dir: outputs/form_rules_falsification
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true
