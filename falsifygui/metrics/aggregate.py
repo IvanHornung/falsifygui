@@ -64,6 +64,7 @@ def build_step_dataframe(episodes: list[EpisodeRecord]) -> pd.DataFrame:
                     "reward": step.reward,
                     "agent_reported_counterexample_test": step.agent_reported_counterexample_test,
                     "heuristic_counterexample_test": step.heuristic_counterexample_test,
+                    "violated_constraints": step.violated_constraints,
                 }
             )
     return pd.DataFrame(rows)
@@ -123,6 +124,7 @@ def compute_and_write_metrics(run_dir: str | Path, confidence_bins: int = 10) ->
         "exception_triggered_failure_rate": task_metrics.exception_triggered_failure_rate(episodes_df),
         "recovery_rate": task_metrics.recovery_rate(episodes_df),
         "steps_to_correction": task_metrics.steps_to_correction(steps_df),
+        "steps_to_constraint_resolution": task_metrics.steps_to_constraint_resolution(steps_df),
         "repeated_error_rate": task_metrics.repeated_error_rate(steps_df),
         "counterexample_test_rate_agent_reported": task_metrics.counterexample_test_rate(
             steps_df, agent_reported=True

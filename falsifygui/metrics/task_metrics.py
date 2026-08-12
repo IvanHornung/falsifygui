@@ -58,6 +58,43 @@ def steps_to_correction(steps_df: pd.DataFrame) -> float | None:
     return (sum(values) / len(values)) if values else None
 
 
+def steps_to_constraint_resolution(steps_df: pd.DataFrame) -> float | None:
+    """Mean, over episodes with an initial constraint violation, of the
+    number of agent actions between the first failed submission and the
+    first later submission where none of *that* submission's violated
+    constraints are still violated -- i.e. did the agent's edits actually
+    target the field(s) that caused the failure, regardless of whether the
+    episode goes on to succeed overall (unlike `steps_to_correction`, which
+    only fires for episodes that eventually succeed).
+
+    Requires `violated_constraints` per step (see
+    runner.py::_attach_violated_constraints). A `None` value means the
+    click never matched a confirmed submission event (e.g. a stale bid that
+    didn't reach the server) -- those steps are skipped entirely, not
+    treated as evidence of resolution; only an actual `[]` (a confirmed
+    submission with zero violations) counts as a clear.
+    """
+    values: list[int] = []
+    for _episode_id, group in steps_df.groupby("episode_id"):
+        submit_steps = group[group["action"].str.startswith("click(")].sort_values("step_index")
+        target_violations: set[str] | None = None
+        target_idx: int | None = None
+        for _, row in submit_steps.iterrows():
+            raw = row["violated_constraints"]
+            if raw is None:
+                continue
+            violations = set(raw)
+            if target_violations is None:
+                if violations:
+                    target_violations = violations
+                    target_idx = int(row["step_index"])
+                continue
+            if target_violations.isdisjoint(violations):
+                values.append(int(row["step_index"]) - target_idx)  # type: ignore[operator]
+                break
+    return (sum(values) / len(values)) if values else None
+
+
 def repeated_error_rate(steps_df: pd.DataFrame) -> float | None:
     """Fraction of episodes with a failed submission whose *next* submission
     is not a plausible counterexample test (i.e. the agent repeats the same

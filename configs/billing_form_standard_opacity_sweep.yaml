@@ -1,0 +1,32 @@
+experiment_name: billing_form_standard_opacity_sweep
+condition: standard
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: billing_form
+  base_url: http://127.0.0.1:8001
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+tasks:
+  order_mode: fixed
+  order:
+    - checkout_digital_001
+    - checkout_pickup_001
+
+agent:
+  type: llm
+  model_name: gpt-4o-mini
+  max_steps: 30
+
+logging:
+  output_dir: outputs/billing_opacity_sweep/standard # overridden per run via --set logging.output_dir=...
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true

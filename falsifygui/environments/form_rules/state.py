@@ -17,6 +17,7 @@ class EpisodeState:
     episode_id: str
     task_id: str
     feedback_level: FeedbackLevel
+    feedback_opacity: int | None = None
     field_values: dict[str, str] = field(default_factory=dict)
     submissions: list[SubmissionAttempt] = field(default_factory=list)
     records: list[dict[str, str]] = field(default_factory=list)
@@ -49,8 +50,19 @@ class InMemoryEpisodeStore:
     def __init__(self) -> None:
         self._episodes: dict[str, EpisodeState] = {}
 
-    def reset(self, episode_id: str, task_id: str, feedback_level: FeedbackLevel) -> EpisodeState:
-        state = EpisodeState(episode_id=episode_id, task_id=task_id, feedback_level=feedback_level)
+    def reset(
+        self,
+        episode_id: str,
+        task_id: str,
+        feedback_level: FeedbackLevel,
+        feedback_opacity: int | None = None,
+    ) -> EpisodeState:
+        state = EpisodeState(
+            episode_id=episode_id,
+            task_id=task_id,
+            feedback_level=feedback_level,
+            feedback_opacity=feedback_opacity,
+        )
         self._episodes[episode_id] = state
         return state
 

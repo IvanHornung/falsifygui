@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Meridian DMV &mdash; Registration submitted</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Meridian DMV</div>
+  </header>
+
+  <main class="layout single-column">
+    <section class="form-panel">
+      <div class="alert alert-success" role="status">Registration submitted successfully.</div>
+      <dl class="summary">
+        <dt>Registration type</dt><dd>{{ task.vehicle_status }}</dd>
+        <dt>Full name</dt><dd>{{ record.full_name }}</dd>
+        <dt>VIN</dt><dd>{{ record.vin }}</dd>
+        {% if record.license_plate_number %}
+        <dt>License plate</dt><dd>{{ record.license_plate_number }}</dd>
+        {% endif %}
+        <dt>Record ID</dt><dd>{{ record.id }}</dd>
+      </dl>
+    </section>
+  </main>
+</body>
+</html>

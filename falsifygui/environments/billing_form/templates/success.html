@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Meridian Checkout &mdash; Order placed</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Meridian Checkout</div>
+  </header>
+
+  <main class="layout single-column">
+    <section class="form-panel">
+      <div class="alert alert-success" role="status">Order placed successfully.</div>
+      <dl class="summary">
+        <dt>Delivery method</dt><dd>{{ task.delivery_method }}</dd>
+        <dt>Full name</dt><dd>{{ record.full_name }}</dd>
+        <dt>Email</dt><dd>{{ record.email }}</dd>
+        {% if record.shipping_address %}
+        <dt>Shipping address</dt><dd>{{ record.shipping_address }}, {{ record.shipping_city }} {{ record.shipping_postal_code }}</dd>
+        {% endif %}
+        <dt>Record ID</dt><dd>{{ record.id }}</dd>
+      </dl>
+    </section>
+  </main>
+</body>
+</html>

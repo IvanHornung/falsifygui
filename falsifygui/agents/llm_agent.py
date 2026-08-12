@@ -32,7 +32,7 @@ class LLMClient(Protocol):
 class OpenAICompatibleClient:
     """Thin wrapper around the `openai` SDK, requesting a JSON-object reply."""
 
-    def __init__(self, model_name: str | None = None) -> None:
+    def __init__(self, model_name: str | None = None, temperature: float = 0.0) -> None:
         try:
             import openai
         except ImportError as exc:  # pragma: no cover - exercised only without the optional dep
@@ -51,13 +51,18 @@ class OpenAICompatibleClient:
         base_url = os.environ.get("OPENAI_BASE_URL")
         self._client = openai.OpenAI(api_key=api_key, base_url=base_url)
         self.model_name = model_name or os.environ.get("MODEL_NAME", "gpt-4o-mini")
+        self.temperature = temperature
 
     def complete(self, messages: list[dict]) -> str:
+        # `messages` is intentionally loosely typed (list[dict]) so LLMClient
+        # stays provider-agnostic; that's looser than openai's precise
+        # per-role TypedDicts, hence the ignore rather than tying this
+        # protocol to one SDK's types.
         response = self._client.chat.completions.create(
             model=self.model_name,
-            messages=messages,
+            messages=messages,  # type: ignore[call-overload]
             response_format={"type": "json_object"},
-            temperature=0,
+            temperature=self.temperature,
         )
         return response.choices[0].message.content or "{}"
 
@@ -80,7 +85,63 @@ Respond with a single JSON object (no other text) matching this shape:
   "is_counterexample_test": <true/false>,
   "rationale_summary": "<one or two sentences>"
 }
+
+The bid in brackets before each element, e.g. [45], must be passed as a
+QUOTED STRING even though it looks like a number: click('45'), not
+click(45) -- the latter is a runtime error, not just a style issue.
+
+If "Last action error" is non-empty, your previous action did not succeed.
+Do not repeat the exact same action -- diagnose what went wrong (wrong bid,
+wrong syntax, wrong element) and try something different.
+
+An action can also fail silently: it executes with no error, but the page
+does not change (e.g. clearing a field that was already empty). That is not
+progress. If you already made a correction on a prior step, the next step
+should test it -- normally by submitting the form again -- not repeat the
+same edit.
 """
+
+_STUCK_NUDGE = (
+    "\nNote: the page is identical to your previous turn and your last "
+    "action produced no error. Repeating it again will not help -- you "
+    "already made that change. If you were correcting a field, submit the "
+    "form now to test the fix. Otherwise, take a genuinely different "
+    "action than your last one."
+)
+
+# Escalating follow-up once the model has gone several turns without
+# clicking submit at all -- not just repeating one identical action, but
+# editing a *cycle* of different fields (e.g. address -> city -> postal ->
+# address -> ...) without ever testing any of it. That cycling case defeats
+# exact-text page comparison (each single step's page text is legitimately
+# different from the one right before it -- only every Nth step, at the top
+# of the cycle, repeats), so this is driven by a cycle-length-agnostic
+# signal instead: how many consecutive actions were NOT a submit attempt.
+# Observed directly (opacity=2 replicate experiment, 2026-08-12, and again
+# verifying the first fix attempt): both the exact-repeat and the
+# multi-field-cycle variants happen in practice, and only tracking exact
+# repeats misses the second one entirely.
+_NO_SUBMIT_NUDGE = (
+    "\nYou have taken {count} actions in a row without clicking submit. "
+    "Editing fields is not itself progress -- the only way to find out "
+    "whether an edit fixed anything is to submit and read the result. "
+    "Submit the form on this turn."
+)
+
+# Convention shared with runner.py::_attach_heuristic_counterexample_flags:
+# in this environment, click(...) is only ever used on the submit button
+# (all other fields use fill/select_option), so "did the last action start
+# with click(" is a safe, cheap proxy for "was that a submit attempt."
+def _is_submit_action(action: str) -> bool:
+    return action.startswith("click(")
+
+
+# After this many consecutive non-submit turns (soft nudge once the page
+# stops changing, then escalating no-submit nudges), stop calling the model
+# entirely and give up -- burning the rest of the step budget on a pattern
+# that has never once self-corrected in testing wastes real API calls for
+# no additional signal.
+STUCK_GIVE_UP_THRESHOLD = 6
 
 _FALLBACK_DECISION = AgentDecision(
     action=AgentAction(action="noop()"),
@@ -96,17 +157,50 @@ _FALLBACK_DECISION = AgentDecision(
 )
 
 
+def _give_up_decision(turns_without_submit: int) -> AgentDecision:
+    return AgentDecision(
+        action=AgentAction(action="noop()"),
+        hypotheses=[
+            HypothesisRecord(
+                statement=(
+                    "unable to make progress: took "
+                    f"{turns_without_submit} actions in a row without submitting, "
+                    "despite escalating nudges to do so"
+                ),
+                confidence=0.0,
+            )
+        ],
+        expected_outcome="none: giving up after a confirmed non-submitting loop",
+        is_counterexample_test=False,
+        rationale_summary=(
+            f"Stopped after {turns_without_submit} consecutive turns without a submit "
+            "attempt rather than continuing to spend API calls on a pattern that has "
+            "never self-corrected."
+        ),
+        gave_up=True,
+    )
+
+
 class LLMAgent:
     """ReAct-style agent: observation in, structured AgentDecision out."""
 
     def __init__(
-        self, condition: str, client: LLMClient | None = None, model_name: str | None = None
+        self,
+        condition: str,
+        client: LLMClient | None = None,
+        model_name: str | None = None,
+        temperature: float = 0.0,
     ) -> None:
         self.condition = condition
-        self._client = client or OpenAICompatibleClient(model_name=model_name)
+        self._client = client or OpenAICompatibleClient(model_name=model_name, temperature=temperature)
         self._messages: list[dict] = []
         self._hypotheses_seen: list[HypothesisRecord] = []
         self._steps = 0
+        self._last_observation_text: str | None = None
+        self._page_unchanged_streak = 0
+        self._turns_since_submit = 0
+        self._has_submitted_once = False
+        self._gave_up = False
 
     def reset(self, task: TaskSpec) -> None:
         system_prompt = get_system_prompt(self.condition) + "\n\n" + _DECISION_SCHEMA_HINT
@@ -116,6 +210,11 @@ class LLMAgent:
         ]
         self._hypotheses_seen = []
         self._steps = 0
+        self._last_observation_text = None
+        self._page_unchanged_streak = 0
+        self._turns_since_submit = 0
+        self._has_submitted_once = False
+        self._gave_up = False
 
     def start_new_task(self, task: TaskSpec) -> None:
         """Like reset(), but keeps conversation history -- used when
@@ -132,15 +231,41 @@ class LLMAgent:
             }
         )
         self._steps = 0
+        self._page_unchanged_streak = 0
+        self._turns_since_submit = 0
+        self._has_submitted_once = False
+        self._gave_up = False
 
     def act(self, observation: Observation) -> AgentDecision:
         self._steps += 1
+        page_unchanged = (
+            observation.step_index > 0
+            and not observation.last_action_error
+            and observation.text == self._last_observation_text
+        )
+        self._page_unchanged_streak = self._page_unchanged_streak + 1 if page_unchanged else 0
+
+        # Only the turns-since-submit signal (cycle-length-agnostic) drives
+        # escalation/give-up, and only once there has been at least one
+        # submit attempt to "follow up on" -- the initial fill-every-field
+        # pass before the first-ever submission is normal, expected, and
+        # can legitimately run past this threshold on a form with many
+        # fields; it isn't the stuck pattern this guards against.
+        if self._has_submitted_once and self._turns_since_submit >= STUCK_GIVE_UP_THRESHOLD:
+            self._gave_up = True
+            self._last_observation_text = observation.text
+            return _give_up_decision(self._turns_since_submit)
+
         user_turn = (
             f"Step {observation.step_index}. Current page (bid-annotated accessibility tree):\n"
             f"{observation.text}\n\n"
             f"URL: {observation.url}\n"
             f"Last action error: {observation.last_action_error or '(none)'}\n"
         )
+        if self._page_unchanged_streak == 1:
+            user_turn += _STUCK_NUDGE
+        if self._has_submitted_once and self._turns_since_submit >= 3:
+            user_turn += _NO_SUBMIT_NUDGE.format(count=self._turns_since_submit)
         self._messages.append({"role": "user", "content": user_turn})
         self._messages = self._truncate_history(self._messages)
 
@@ -149,13 +274,21 @@ class LLMAgent:
 
         self._messages.append({"role": "assistant", "content": raw_reply})
         self._hypotheses_seen.extend(decision.hypotheses)
+        self._last_observation_text = observation.text
+
+        if _is_submit_action(decision.action.action):
+            self._has_submitted_once = True
+            self._turns_since_submit = 0
+        else:
+            self._turns_since_submit += 1
+
         return decision
 
     def finalize(self) -> AgentEpisodeReport:
         return AgentEpisodeReport(
             steps_taken=self._steps,
             final_hypotheses=self._hypotheses_seen[-3:],
-            gave_up=False,
+            gave_up=self._gave_up,
             extra={"condition": self.condition},
         )
 

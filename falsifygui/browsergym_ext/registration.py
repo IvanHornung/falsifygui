@@ -49,6 +49,7 @@ class FormRulesTask(AbstractBrowserTask):
         task_id: str,
         base_url: str = DEFAULT_BASE_URL,
         feedback_level: str = "moderate",
+        feedback_opacity: int | None = None,
         run_id: str = "run",
         admin_token: str = ADMIN_TOKEN,
     ) -> None:
@@ -56,6 +57,7 @@ class FormRulesTask(AbstractBrowserTask):
         self.task_id = task_id
         self.base_url = base_url.rstrip("/")
         self.feedback_level = feedback_level
+        self.feedback_opacity = feedback_opacity
         self.run_id = run_id
         self.episode_id = f"ep-{run_id}-{task_id}-{seed}"
 
@@ -73,7 +75,12 @@ class FormRulesTask(AbstractBrowserTask):
     def setup(self, page: playwright.sync_api.Page) -> tuple[str, dict]:
         resp = self._client.post(
             f"/api/episodes/{self.episode_id}/reset",
-            json={"task_id": self.task_id, "run_id": self.run_id, "feedback_level": self.feedback_level},
+            json={
+                "task_id": self.task_id,
+                "run_id": self.run_id,
+                "feedback_level": self.feedback_level,
+                "feedback_opacity": self.feedback_opacity,
+            },
         )
         resp.raise_for_status()
         data = resp.json()
@@ -143,6 +150,7 @@ def register_all_tasks() -> None:
                 "task_id": task_id,
                 "base_url": DEFAULT_BASE_URL,
                 "feedback_level": "moderate",
+                "feedback_opacity": None,
                 "run_id": "run",
             },
         )

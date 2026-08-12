@@ -12,9 +12,31 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load_dotenv(path: Path = REPO_ROOT / ".env") -> None:
+    """Minimal .env loader (no extra dependency): sets os.environ for any
+    KEY=VALUE line not already set in the environment, so `OPENAI_API_KEY`
+    etc. in a local .env are picked up by `falsifygui run --set agent.type=llm`
+    without the user having to `export` them by hand. Real shell env vars
+    always take precedence."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if key and key not in os.environ:
+            os.environ[key] = value.strip()
 
 
 def main(argv: list[str] | None = None) -> int:
+    _load_dotenv()
     parser = argparse.ArgumentParser(prog="falsifygui")
     sub = parser.add_subparsers(dest="command", required=True)
 

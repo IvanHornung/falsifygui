@@ -1,0 +1,33 @@
+experiment_name: vehicle_form_standard_opacity_sweep
+condition: standard
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: vehicle_form
+  base_url: http://127.0.0.1:8002
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+tasks:
+  order_mode: fixed
+  order:
+    - vehicle_new_001
+    - vehicle_imported_001
+
+agent:
+  type: llm
+  model_name: gpt-4o-mini
+  max_steps: 30
+  temperature: 0.0 # overridden per run via --set agent.temperature=N
+
+logging:
+  output_dir: outputs/vehicle_opacity_sweep/standard # overridden per run via --set logging.output_dir=...
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Meridian DMV &mdash; Vehicle registration</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Meridian DMV</div>
+  </header>
+
+  <main class="layout">
+    <section class="task-panel" aria-label="Task details">
+      <h1>Vehicle registration</h1>
+      <p class="instruction">{{ task.instruction }}</p>
+    </section>
+
+    <section class="form-panel">
+      {% if error_message %}
+      <div class="alert alert-error" role="alert">{{ error_message }}</div>
+      {% endif %}
+
+      <form method="post" action="/episodes/{{ request.path_params.episode_id }}/submit" id="registration-form" novalidate>
+        <div class="field">
+          <label for="full_name">Full name</label>
+          <input type="text" id="full_name" name="full_name" value="{{ values.full_name or '' }}" />
+        </div>
+
+        <div class="field">
+          <label for="email">Email address</label>
+          <input type="email" id="email" name="email" value="{{ values.email or '' }}" />
+        </div>
+
+        <div class="field">
+          <label for="vin">VIN</label>
+          <input type="text" id="vin" name="vin" value="{{ values.vin or '' }}" />
+        </div>
+
+        <div class="field">
+          <label for="vehicle_make_model">Vehicle make and model</label>
+          <input type="text" id="vehicle_make_model" name="vehicle_make_model" value="{{ values.vehicle_make_model or '' }}" />
+        </div>
+
+        <div class="field">
+          <label for="license_plate_number">License plate number</label>
+          <input type="text" id="license_plate_number" name="license_plate_number" value="{{ values.license_plate_number or '' }}" />
+        </div>
+
+        <div class="field">
+          <label for="notes">Notes (optional)</label>
+          <textarea id="notes" name="notes" rows="3">{{ values.notes or '' }}</textarea>
+        </div>
+
+        <button type="submit" id="submit-button">Submit registration</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="/static/instrumentation.js"></script>
+</body>
+</html>

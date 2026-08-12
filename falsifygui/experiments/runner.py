@@ -24,15 +24,15 @@ import httpx
 import uvicorn
 import yaml
 
-import falsifygui.browsergym_ext.registration as registration
 from falsifygui import __version__ as falsifygui_version
 from falsifygui.agents.base import AgentDecision, Observation, TaskSpec
+from falsifygui.agents.generic_scripted_agent import GenericScriptedAgent
+from falsifygui.agents.generic_scripted_agent import confirm_success_hypothesis as confirm_generic_success
 from falsifygui.agents.llm_agent import LLMAgent
 from falsifygui.agents.scripted_agent import ScriptedAgent, confirm_success_hypothesis
 from falsifygui.browsergym_ext.actions import build_action_set, render_text_observation
-from falsifygui.environments.form_rules.app import app as form_rules_app
 from falsifygui.environments.form_rules.schemas import EvaluationResult, Event
-from falsifygui.environments.form_rules.task import get_task_instances
+from falsifygui.environments.registry import EnvironmentSpec, get_environment
 from falsifygui.logging.events import make_event
 from falsifygui.logging.trajectory import EpisodeRecord, HypothesisLogEntry, TrajectoryStep
 from falsifygui.logging.writer import RunWriters
@@ -41,16 +41,20 @@ from .config import AgentConfig, ExperimentConfig
 from .seeds import resolve_task_order
 
 
-def build_agent(agent_config: AgentConfig, condition: str):
+def build_agent(agent_config: AgentConfig, condition: str, env_spec: EnvironmentSpec):
     if agent_config.type == "scripted":
-        return ScriptedAgent()
+        return env_spec.build_scripted_agent()
     if agent_config.type == "llm":
-        return LLMAgent(condition=condition, model_name=agent_config.model_name)
+        return LLMAgent(
+            condition=condition, model_name=agent_config.model_name, temperature=agent_config.temperature
+        )
     raise ValueError(f"unknown agent type {agent_config.type!r}")
 
 
-def ensure_app_running(base_url: str, timeout: float = 15.0) -> uvicorn.Server | None:
-    """Connects to an already-running FormRules app, or launches one in a
+def ensure_app_running(
+    base_url: str, app, timeout: float = 15.0
+) -> uvicorn.Server | None:
+    """Connects to an already-running environment app, or launches one in a
     background thread if nothing answers at `base_url`. Returns the Server
     instance if one was started here (so callers can decide whether to
     shut it down), or None if we connected to an existing instance."""
@@ -60,7 +64,7 @@ def ensure_app_running(base_url: str, timeout: float = 15.0) -> uvicorn.Server |
     parsed = urlparse(base_url)
     host, port = parsed.hostname or "127.0.0.1", parsed.port or 8000
 
-    config = uvicorn.Config(form_rules_app, host=host, port=port, log_level="warning")
+    config = uvicorn.Config(app, host=host, port=port, log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
@@ -82,17 +86,18 @@ def _is_healthy(base_url: str) -> bool:
 
 
 def run_experiment(config: ExperimentConfig) -> Path:
-    registration.register_all_tasks()
-    ensure_app_running(config.environment.base_url)
+    env_spec = get_environment(config.environment.name)
+    env_spec.register_all_tasks()
+    ensure_app_running(config.environment.base_url, env_spec.app)
 
     output_dir = Path(config.logging.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "config_resolved.yaml").write_text(yaml.safe_dump(config.model_dump()))
 
-    task_instances = get_task_instances()
+    task_instances = env_spec.get_task_instances()
     task_order = resolve_task_order(config.tasks.order, config.tasks.order_mode, config.seed)
 
-    agent = build_agent(config.agent, config.condition)
+    agent = build_agent(config.agent, config.condition, env_spec)
     action_set = build_action_set()
     run_id = f"{config.experiment_name}-seed{config.seed}"
 
@@ -114,6 +119,7 @@ def run_experiment(config: ExperimentConfig) -> Path:
                 action_set=action_set,
                 run_id=run_id,
                 writers=writers,
+                env_spec=env_spec,
             )
             writers.episodes.write(episode_record)
             for step in episode_record.steps:
@@ -145,16 +151,18 @@ def _run_episode(
     action_set,
     run_id: str,
     writers: RunWriters,
+    env_spec: EnvironmentSpec,
 ) -> EpisodeRecord:
     headless = os.environ.get("FALSIFYGUI_HEADLESS", "1") != "0"
     env = gym.make(
-        f"browsergym/falsifygui.form_rules.{task_id}",
+        f"browsergym/{env_spec.task_id_prefix}.{task_id}",
         headless=headless,
         wait_for_user_message=False,
         action_mapping=action_set.to_python_code,
         task_kwargs={
             "base_url": config.environment.base_url,
             "feedback_level": config.environment.feedback_level,
+            "feedback_opacity": config.environment.feedback_opacity,
             "run_id": run_id,
         },
     )
@@ -224,8 +232,18 @@ def _run_episode(
             )
             step_index += 1
 
+            if decision.gave_up:
+                # The agent has confirmed it's stuck (see LLMAgent's
+                # escalating-nudge / hard-stop logic) and its last action is
+                # already logged above -- stop burning the rest of the step
+                # budget (and, for the LLM agent, API calls) on a pattern
+                # that isn't going to self-correct.
+                break
+
         if terminated and isinstance(agent, ScriptedAgent):
             confirm_success_hypothesis(agent)
+        elif terminated and isinstance(agent, GenericScriptedAgent):
+            confirm_generic_success(agent)
         report = agent.finalize()
 
         writers.events.write(
@@ -239,6 +257,7 @@ def _run_episode(
         for raw_event in env_events:
             writers.events.write(Event.model_validate(raw_event))
         _attach_heuristic_counterexample_flags(steps, env_events)
+        _attach_violated_constraints(steps, env_events)
 
         evaluation_payload = last_info.get("task_info", {}).get("evaluation")
         evaluation = (
@@ -262,6 +281,7 @@ def _run_episode(
         agent_type=config.agent.type,
         seed=config.seed,
         feedback_level=config.environment.feedback_level,
+        feedback_opacity=config.environment.feedback_opacity,
         is_exception_task=task_instance.is_exception,
         memory_mode=config.memory_mode,
         steps=steps,
@@ -290,6 +310,33 @@ def _attach_heuristic_counterexample_flags(steps: list[TrajectoryStep], env_even
     for step, event in zip(click_steps, submit_events, strict=False):
         flag = event["payload"].get("plausible_counterexample_test", False)
         step.heuristic_counterexample_test = bool(flag)
+
+
+def _attach_violated_constraints(steps: list[TrajectoryStep], env_events: list[dict]) -> None:
+    """Assigns each submission's violated-constraint descriptions (see
+    form_rules/rules.py::evaluate_constraints, recorded as one
+    `constraint_violated` event per violation immediately after that
+    submission's `submit_attempted` event) to the trajectory step whose
+    action triggered it. Same 1:1 click-to-submission pairing rationale as
+    `_attach_heuristic_counterexample_flags` above.
+
+    Used by metrics.task_metrics.steps_to_constraint_resolution to measure
+    how many actions elapse before the agent's edits actually clear the
+    constraint that caused the *first* failure -- independent of whether the
+    episode goes on to succeed overall.
+    """
+    submission_groups: list[list[str]] = []
+    current: list[str] | None = None
+    for event in env_events:
+        if event["event_type"] == "submit_attempted":
+            current = []
+            submission_groups.append(current)
+        elif event["event_type"] == "constraint_violated" and current is not None:
+            current.append(event["payload"]["violation"])
+
+    click_steps = [s for s in steps if s.action.startswith("click(")]
+    for step, violations in zip(click_steps, submission_groups, strict=False):
+        step.violated_constraints = violations
 
 
 def _git_commit_hash() -> str | None:
@@ -321,6 +368,7 @@ def _build_run_manifest(
         "task_ids": task_order,
         "agent_type": config.agent.type,
         "model_name": config.agent.model_name,
+        "temperature": config.agent.temperature,
         "condition": config.condition,
         "memory_mode": config.memory_mode,
     }

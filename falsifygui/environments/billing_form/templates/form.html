@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Meridian Checkout &mdash; Place order</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Meridian Checkout</div>
+  </header>
+
+  <main class="layout">
+    <section class="task-panel" aria-label="Task details">
+      <h1>New order</h1>
+      <p class="instruction">{{ task.instruction }}</p>
+    </section>
+
+    <section class="form-panel">
+      {% if error_message %}
+      <div class="alert alert-error" role="alert">{{ error_message }}</div>
+      {% endif %}
+
+      <form method="post" action="/episodes/{{ request.path_params.episode_id }}/submit" id="checkout-form" novalidate>
+        <div class="field">
+          <label for="full_name">Full name</label>
+          <input type="text" id="full_name" name="full_name" value="{{ values.full_name or '' }}" />
+        </div>
+
+        <div class="field">
+          <label for="email">Email address</label>
+          <input type="email" id="email" name="email" value="{{ values.email or '' }}" />
+        </div>
+
+        <div class="field">
+          <label for="shipping_address">Shipping address</label>
+          <input type="text" id="shipping_address" name="shipping_address" value="{{ values.shipping_address or '' }}" />
+        </div>
+
+        <div class="field">
+          <label for="shipping_city">Shipping city</label>
+          <input type="text" id="shipping_city" name="shipping_city" value="{{ values.shipping_city or '' }}" />
+        </div>
+
+        <div class="field">
+          <label for="shipping_postal_code">Shipping postal code</label>
+          <input type="text" id="shipping_postal_code" name="shipping_postal_code" value="{{ values.shipping_postal_code or '' }}" />
+        </div>
+
+        <div class="field">
+          <label for="payment_method">Payment method</label>
+          <select id="payment_method" name="payment_method">
+            {% for value, label in [("credit_card", "Credit card"), ("paypal", "PayPal"), ("store_credit", "Store credit")] %}
+            <option value="{{ value }}" {% if values.payment_method == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="notes">Order notes (optional)</label>
+          <textarea id="notes" name="notes" rows="3">{{ values.notes or '' }}</textarea>
+        </div>
+
+        <button type="submit" id="submit-button">Place order</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="/static/instrumentation.js"></script>
+</body>
+</html>

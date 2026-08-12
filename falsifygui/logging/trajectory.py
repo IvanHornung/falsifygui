@@ -29,6 +29,11 @@ class TrajectoryStep(BaseModel):
     heuristic_counterexample_test: bool | None = None
     rationale_summary: str = ""
     observation_text: str | None = None
+    # None = no confirmed submission matched to this click (e.g. a stale bid
+    # reference that never reached the server -- see runner.py
+    # `_attach_violated_constraints`); [] = a confirmed submission with zero
+    # violations. Conflating the two would misread "no data" as "resolved".
+    violated_constraints: list[str] | None = None
 
 
 class HypothesisLogEntry(BaseModel):
@@ -52,6 +57,7 @@ class EpisodeRecord(BaseModel):
     agent_type: str
     seed: int
     feedback_level: str
+    feedback_opacity: int | None = None
     is_exception_task: bool
     memory_mode: str
     steps: list[TrajectoryStep]

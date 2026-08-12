@@ -24,8 +24,9 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from . import evaluator
+from .feedback import graded_feedback_message
 from .instrumentation import registry
-from .rules import evaluate_constraints
+from .rules import evaluate_constraints, first_violated_constraint
 from .schemas import AccountType, EvaluationResult, Event, FeedbackLevel, SubmissionAttempt
 from .state import EpisodeState, store
 from .task import get_task_instances
@@ -60,6 +61,7 @@ class ResetRequest(BaseModel):
     task_id: str
     run_id: str = "manual"
     feedback_level: FeedbackLevel = "moderate"
+    feedback_opacity: int | None = None
 
 
 class ResetResponse(BaseModel):
@@ -96,13 +98,17 @@ def reset_episode(episode_id: str, body: ResetRequest) -> ResetResponse:
         raise HTTPException(status_code=404, detail=f"unknown task_id {body.task_id!r}")
     task = tasks[body.task_id]
 
-    state = store.reset(episode_id, body.task_id, body.feedback_level)
+    state = store.reset(episode_id, body.task_id, body.feedback_level, body.feedback_opacity)
     state.field_values = dict(task.prefilled)
 
     recorder = registry.create(run_id=body.run_id, episode_id=episode_id, task_id=body.task_id)
     recorder.record(
         "task_started",
-        {"account_type": task.account_type, "feedback_level": body.feedback_level},
+        {
+            "account_type": task.account_type,
+            "feedback_level": body.feedback_level,
+            "feedback_opacity": body.feedback_opacity,
+        },
     )
 
     return ResetResponse(
@@ -217,11 +223,23 @@ def submit_form(
             request, "success.html", {"task": task, "record": record}
         )
 
-    state.last_error_message = FEEDBACK_MESSAGES[state.feedback_level]
+    if state.feedback_opacity is not None:
+        guilty = first_violated_constraint(task.rule.constraints, data_for_rules)
+        state.last_error_message = (
+            graded_feedback_message(guilty, state.feedback_opacity)
+            if guilty is not None
+            else FEEDBACK_MESSAGES[state.feedback_level]
+        )
+    else:
+        state.last_error_message = FEEDBACK_MESSAGES[state.feedback_level]
     if recorder is not None:
         recorder.record(
             "submission_failed",
-            {"feedback_level": state.feedback_level, "message": state.last_error_message},
+            {
+                "feedback_level": state.feedback_level,
+                "feedback_opacity": state.feedback_opacity,
+                "message": state.last_error_message,
+            },
         )
     return templates.TemplateResponse(
         request,

@@ -19,6 +19,10 @@ class EnvironmentConfig(BaseModel):
     name: str = "form_rules"
     base_url: str = "http://127.0.0.1:8000"
     feedback_level: Literal["sparse", "moderate", "explicit"] = "moderate"
+    # When set (0-9), overrides feedback_level with a graded-opacity message
+    # generated from the violated constraint -- see environments/form_rules
+    # /feedback.py. 0 = fully explicit, 9 = "Error." None = use feedback_level.
+    feedback_opacity: int | None = None
     reset_between_tasks: bool = True
 
 
@@ -31,6 +35,10 @@ class AgentConfig(BaseModel):
     type: Literal["scripted", "llm"] = "scripted"
     model_name: str | None = None
     max_steps: int = 30
+    # 0.0 matches every prior experiment in this repo (deterministic decoding).
+    # A nonzero value is what makes repeat runs an actual sample instead of a
+    # repeat of the same single trajectory -- see the replicate-based reports.
+    temperature: float = 0.0
 
 
 class LoggingConfig(BaseModel):
