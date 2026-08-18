@@ -1,9 +1,11 @@
 import json
 
-from falsifygui.agents.base import Observation, TaskSpec
+from falsifygui.agents.base import HypothesisRecord, Observation, TaskSpec
 from falsifygui.agents.llm_agent import (
     _NO_SUBMIT_NUDGE,
+    _RESUBMIT_LOOP_NUDGE,
     _STUCK_NUDGE,
+    REPEATED_RESUBMIT_GIVE_UP_THRESHOLD,
     STUCK_GIVE_UP_THRESHOLD,
     LLMAgent,
 )
@@ -171,3 +173,112 @@ def test_submitting_again_resets_the_turns_since_submit_counter():
     for i in range(4):  # submit, 2 edits, submit again -> counter should be back to 0
         agent.act(_obs(i, f"page {i}"))
     assert _NO_SUBMIT_NUDGE.format(count=3) not in client.last_user_message()
+
+
+def test_resubmit_loop_nudge_fires_after_two_completed_same_field_cycles():
+    # cosmetic-reformat loop: resubmits every 1-2 turns, so turns_since_submit
+    # keeps resetting and the no-submit nudge never fires -- only tracking
+    # which single field got edited between submits catches this.
+    actions = [
+        "fill('23', 'a')", "click('submit')",
+        "fill('23', 'b')", "click('submit')",
+        "fill('23', 'c')",
+    ]
+    client = FakeLLMClient(actions=actions)
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    for i in range(5):  # fill, click, fill, click, fill -> nudge built into the 5th turn
+        agent.act(_obs(i, f"page {i}"))
+    assert _RESUBMIT_LOOP_NUDGE.format(bid="23") in client.last_user_message()
+
+
+def test_resubmit_loop_nudge_does_not_fire_after_only_one_cycle():
+    actions = ["fill('23', 'a')", "click('submit')", "fill('23', 'b')"]
+    client = FakeLLMClient(actions=actions)
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    for i in range(2):  # fill, click -> only one completed cycle
+        agent.act(_obs(i, f"page {i}"))
+    assert _RESUBMIT_LOOP_NUDGE.format(bid="23") not in client.last_user_message()
+
+
+def test_no_resubmit_loop_nudge_when_different_fields_edited_each_cycle():
+    actions = [
+        "fill('23', 'a')", "click('submit')",
+        "fill('26', 'b')", "click('submit')",
+        "fill('29', 'c')",
+    ]
+    client = FakeLLMClient(actions=actions)
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    for i in range(5):
+        agent.act(_obs(i, f"page {i}"))
+    assert _RESUBMIT_LOOP_NUDGE.format(bid="23") not in client.last_user_message()
+    assert _RESUBMIT_LOOP_NUDGE.format(bid="26") not in client.last_user_message()
+
+
+def test_gives_up_without_calling_the_model_after_repeated_single_field_resubmits():
+    actions = []
+    for _ in range(REPEATED_RESUBMIT_GIVE_UP_THRESHOLD):
+        actions += ["fill('23', 'x')", "click('submit')"]
+    client = FakeLLMClient(actions=actions)
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    for i in range(len(actions)):
+        agent.act(_obs(i, f"page {i}"))
+    calls_before = len(client.received_messages)
+    assert calls_before == len(actions)
+    decision = agent.act(_obs(100, "page 100"))
+    assert decision.gave_up is True
+    assert decision.action.action == "noop()"
+    # the give-up turn itself did not call the model
+    assert len(client.received_messages) == calls_before
+
+
+def test_editing_different_field_partway_resets_the_resubmit_streak():
+    actions = [
+        "fill('23', 'a')", "click('submit')",
+        "fill('23', 'b')", "click('submit')",
+        "fill('26', 'c')", "click('submit')",  # different field breaks the streak
+        "fill('23', 'd')", "click('submit')",
+    ]
+    client = FakeLLMClient(actions=actions)
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    decision = None
+    for i in range(len(actions)):
+        decision = agent.act(_obs(i, f"page {i}"))
+    assert decision.gave_up is False
+
+
+def test_start_new_task_includes_explicit_hypothesis_summary():
+    # memory_mode: persistent must carry hypotheses forward as explicit
+    # content, not just hope the raw transcript wasn't truncated -- see
+    # llm_agent.py::start_new_task docstring.
+    client = FakeLLMClient()
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t1", goal="g1", max_steps=30))
+    agent._hypotheses_seen = [
+        HypothesisRecord(statement="A phone number is always required.", confidence=0.85),
+        HypothesisRecord(statement="A phone number is always required.", confidence=0.85),  # consecutive dup
+        HypothesisRecord(
+            statement="Phone number is forbidden for organization accounts specifically.",
+            confidence=0.6,
+        ),
+    ]
+    agent.start_new_task(TaskSpec(task_id="t2", goal="g2", max_steps=30))
+    content = agent._messages[-1]["content"]
+    assert "Hypotheses you formed on earlier tasks this session" in content
+    assert '"A phone number is always required." (confidence 0.85)' in content
+    assert '"Phone number is forbidden for organization accounts specifically." (confidence 0.6)' in content
+    # the consecutive duplicate must be collapsed, not listed twice
+    assert content.count("A phone number is always required.") == 1
+
+
+def test_start_new_task_omits_summary_when_no_hypotheses_formed_yet():
+    client = FakeLLMClient()
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t1", goal="g1", max_steps=30))
+    agent.start_new_task(TaskSpec(task_id="t2", goal="g2", max_steps=30))
+    content = agent._messages[-1]["content"]
+    assert "Hypotheses you formed on earlier tasks this session" not in content

@@ -34,7 +34,7 @@ class TasksConfig(BaseModel):
 class AgentConfig(BaseModel):
     type: Literal["scripted", "llm"] = "scripted"
     model_name: str | None = None
-    max_steps: int = 30
+    max_steps: int = 14
     # 0.0 matches every prior experiment in this repo (deterministic decoding).
     # A nonzero value is what makes repeat runs an actual sample instead of a
     # repeat of the same single trajectory -- see the replicate-based reports.

@@ -18,7 +18,15 @@ from typing import Protocol
 from .base import AgentAction, AgentDecision, AgentEpisodeReport, HypothesisRecord, Observation, TaskSpec
 from .prompts import get_system_prompt
 
-MAX_HISTORY_MESSAGES = 20  # keep the transcript bounded; see README "Known limitations"
+# Keep the transcript bounded (see README "Known limitations"), but never
+# truncate a single task's transcript mid-episode: must stay >= 2 * max_steps + 2
+# (2 messages per step, plus the system + task messages) for the configured
+# agent.max_steps (currently 14, see configs/*.yaml and
+# experiments/config.py::AgentConfig.max_steps). This is a soft coupling
+# between two constants in two different files -- TODO: derive one from the
+# other (e.g. pass max_steps into the agent) instead of hand-keeping them in
+# sync.
+MAX_HISTORY_MESSAGES = 32
 
 
 class LLMClient(Protocol):
@@ -41,16 +49,17 @@ class OpenAICompatibleClient:
                 "Install it with: pip install 'falsifygui[llm]'"
             ) from exc
 
-        api_key = os.environ.get("OPENAI_API_KEY")
+        # Allow either a GEMINI_API_KEY (for Google Gemini) or the legacy OPENAI_API_KEY.
+        api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY")
         if not api_key:
             raise RuntimeError(
-                "OPENAI_API_KEY is not set. The LLM agent is optional; the scripted "
-                "agent and the rest of the repository work without it."
+                "No LLM API key set. Set GEMINI_API_KEY or OPENAI_API_KEY if you want to use the LLM agent."
             )
 
         base_url = os.environ.get("OPENAI_BASE_URL")
         self._client = openai.OpenAI(api_key=api_key, base_url=base_url)
-        self.model_name = model_name or os.environ.get("MODEL_NAME", "gpt-4o-mini")
+        # Default to Gemini model unless overridden
+        self.model_name = model_name or os.environ.get("MODEL_NAME", "gemini-3.6-flash")
         self.temperature = temperature
 
     def complete(self, messages: list[dict]) -> str:
@@ -143,6 +152,46 @@ def _is_submit_action(action: str) -> bool:
 # no additional signal.
 STUCK_GIVE_UP_THRESHOLD = 6
 
+# Sibling pattern to the no-submit streak: the model resubmits every 1-2
+# turns (so _turns_since_submit keeps resetting to 0 and never trips the
+# threshold above) but only ever edits one field between submits, cycling
+# cosmetic variations of the same value (e.g. reformatting a phone number
+# five different ways) without ever considering a structurally different
+# hypothesis. Observed directly (opacity_3 replicate, organization_exception_001,
+# falsifygui/agents/llm_agent.py -- see episodes.jsonl): all 30 steps
+# alternated fill(same bid) / click(submit), every hypothesis about "format".
+REPEATED_RESUBMIT_GIVE_UP_THRESHOLD = 3
+
+_RESUBMIT_LOOP_NUDGE = (
+    "\nYou have now resubmitted more than once while only ever changing one "
+    "field ({bid}), each time with a variation on the same value. If "
+    "reformatting hasn't fixed it, formatting is probably not the problem -- "
+    "consider structurally different hypotheses: the field may need to be "
+    "left blank, a *different* field may be at fault, or the requirement may "
+    "depend on another field's value. Test one of those instead of trying "
+    "another format of the same value."
+)
+
+
+def _edited_bid(action: str) -> str | None:
+    """The target bid of a fill/select_option action, or None for click/nav/noop."""
+    for prefix in ("fill('", "select_option('"):
+        if action.startswith(prefix):
+            end = action.find("'", len(prefix))
+            if end != -1:
+                return action[len(prefix):end]
+    return None
+
+
+def _is_repeated_single_field_resubmit(recent_bid_sets: list[frozenset[str]], threshold: int) -> bool:
+    """True if the last `threshold` submit cycles all edited the same one field."""
+    if len(recent_bid_sets) < threshold:
+        return False
+    tail = recent_bid_sets[-threshold:]
+    first = tail[0]
+    return len(first) == 1 and all(bid_set == first for bid_set in tail)
+
+
 _FALLBACK_DECISION = AgentDecision(
     action=AgentAction(action="noop()"),
     hypotheses=[
@@ -157,26 +206,13 @@ _FALLBACK_DECISION = AgentDecision(
 )
 
 
-def _give_up_decision(turns_without_submit: int) -> AgentDecision:
+def _give_up_decision(reason: str) -> AgentDecision:
     return AgentDecision(
         action=AgentAction(action="noop()"),
-        hypotheses=[
-            HypothesisRecord(
-                statement=(
-                    "unable to make progress: took "
-                    f"{turns_without_submit} actions in a row without submitting, "
-                    "despite escalating nudges to do so"
-                ),
-                confidence=0.0,
-            )
-        ],
-        expected_outcome="none: giving up after a confirmed non-submitting loop",
+        hypotheses=[HypothesisRecord(statement=f"unable to make progress: {reason}", confidence=0.0)],
+        expected_outcome="none: giving up after a confirmed stuck pattern",
         is_counterexample_test=False,
-        rationale_summary=(
-            f"Stopped after {turns_without_submit} consecutive turns without a submit "
-            "attempt rather than continuing to spend API calls on a pattern that has "
-            "never self-corrected."
-        ),
+        rationale_summary=f"Stopped ({reason}) rather than continuing to spend API calls on a pattern that has never self-corrected.",
         gave_up=True,
     )
 
@@ -201,6 +237,8 @@ class LLMAgent:
         self._turns_since_submit = 0
         self._has_submitted_once = False
         self._gave_up = False
+        self._edited_bids_since_submit: set[str] = set()
+        self._recent_resubmit_bid_sets: list[frozenset[str]] = []
 
     def reset(self, task: TaskSpec) -> None:
         system_prompt = get_system_prompt(self.condition) + "\n\n" + _DECISION_SCHEMA_HINT
@@ -215,26 +253,39 @@ class LLMAgent:
         self._turns_since_submit = 0
         self._has_submitted_once = False
         self._gave_up = False
+        self._edited_bids_since_submit = set()
+        self._recent_resubmit_bid_sets = []
 
     def start_new_task(self, task: TaskSpec) -> None:
         """Like reset(), but keeps conversation history -- used when
         memory_mode is 'persistent' so the agent can carry hypotheses formed
         on earlier curriculum tasks into this one (README "Memory
-        contamination")."""
-        self._messages.append(
-            {
-                "role": "user",
-                "content": (
-                    f"New task: {task.goal}\n\nYou have at most {task.max_steps} actions. "
-                    "Prior context and any hypotheses you formed still apply if relevant."
-                ),
-            }
+        contamination").
+
+        Carryover is explicit and content-level (an inlined summary of
+        self._hypotheses_seen), not just "hope it's still in the raw
+        transcript" -- a stuck earlier task can burn enough turns to evict
+        the messages that established a hypothesis from
+        _truncate_history's window before a later task even starts. This
+        applies regardless of self.condition: memory carryover is a
+        property of memory_mode, not of the falsification-prompting
+        condition, so the two stay orthogonal and can be crossed later
+        (memory on/off x falsification on/off)."""
+        content = (
+            f"New task: {task.goal}\n\nYou have at most {task.max_steps} actions. "
+            "Prior context and any hypotheses you formed still apply if relevant."
         )
+        summary = self._summarize_recent_hypotheses(self._hypotheses_seen)
+        if summary is not None:
+            content += "\n\n" + summary
+        self._messages.append({"role": "user", "content": content})
         self._steps = 0
         self._page_unchanged_streak = 0
         self._turns_since_submit = 0
         self._has_submitted_once = False
         self._gave_up = False
+        self._edited_bids_since_submit = set()
+        self._recent_resubmit_bid_sets = []
 
     def act(self, observation: Observation) -> AgentDecision:
         self._steps += 1
@@ -254,7 +305,21 @@ class LLMAgent:
         if self._has_submitted_once and self._turns_since_submit >= STUCK_GIVE_UP_THRESHOLD:
             self._gave_up = True
             self._last_observation_text = observation.text
-            return _give_up_decision(self._turns_since_submit)
+            return _give_up_decision(
+                f"took {self._turns_since_submit} actions in a row without submitting, "
+                "despite escalating nudges to do so"
+            )
+
+        if _is_repeated_single_field_resubmit(
+            self._recent_resubmit_bid_sets, REPEATED_RESUBMIT_GIVE_UP_THRESHOLD
+        ):
+            self._gave_up = True
+            self._last_observation_text = observation.text
+            bid = next(iter(self._recent_resubmit_bid_sets[-1]))
+            return _give_up_decision(
+                f"resubmitted {REPEATED_RESUBMIT_GIVE_UP_THRESHOLD} times in a row while only "
+                f"ever changing field {bid}, despite a nudge to try a structurally different hypothesis"
+            )
 
         user_turn = (
             f"Step {observation.step_index}. Current page (bid-annotated accessibility tree):\n"
@@ -266,6 +331,11 @@ class LLMAgent:
             user_turn += _STUCK_NUDGE
         if self._has_submitted_once and self._turns_since_submit >= 3:
             user_turn += _NO_SUBMIT_NUDGE.format(count=self._turns_since_submit)
+        if len(self._recent_resubmit_bid_sets) >= 2:
+            last_two = self._recent_resubmit_bid_sets[-2:]
+            if last_two[0] == last_two[1] and len(last_two[0]) == 1:
+                bid = next(iter(last_two[0]))
+                user_turn += _RESUBMIT_LOOP_NUDGE.format(bid=bid)
         self._messages.append({"role": "user", "content": user_turn})
         self._messages = self._truncate_history(self._messages)
 
@@ -279,8 +349,13 @@ class LLMAgent:
         if _is_submit_action(decision.action.action):
             self._has_submitted_once = True
             self._turns_since_submit = 0
+            self._recent_resubmit_bid_sets.append(frozenset(self._edited_bids_since_submit))
+            self._edited_bids_since_submit = set()
         else:
             self._turns_since_submit += 1
+            bid = _edited_bid(decision.action.action)
+            if bid is not None:
+                self._edited_bids_since_submit.add(bid)
 
         return decision
 
@@ -305,3 +380,26 @@ class LLMAgent:
         if len(messages) <= MAX_HISTORY_MESSAGES:
             return messages
         return [messages[0], *messages[-(MAX_HISTORY_MESSAGES - 1):]]
+
+    @staticmethod
+    def _summarize_recent_hypotheses(
+        hypotheses: list[HypothesisRecord], max_count: int = 5
+    ) -> str | None:
+        """A short, deduplicated, explicit carryover summary of the most
+        recent distinct hypothesis statements (most recent last), or None if
+        no hypotheses have been formed yet this session."""
+        deduped: list[HypothesisRecord] = []
+        for h in hypotheses:
+            if deduped and deduped[-1].statement == h.statement:
+                continue
+            deduped.append(h)
+        if not deduped:
+            return None
+        recent = deduped[-max_count:]
+        lines = [f'{i}. "{h.statement}" (confidence {h.confidence:g})' for i, h in enumerate(recent, start=1)]
+        return (
+            "Hypotheses you formed on earlier tasks this session (most recent last):\n"
+            + "\n".join(lines)
+            + "\nTreat these as your starting point, not as certainties -- earlier "
+            "evidence may not generalize to this task's specific conditions."
+        )

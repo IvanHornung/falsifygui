@@ -18,8 +18,8 @@ tasks:
 
 agent:
   type: llm
-  model_name: gpt-4o-mini
-  max_steps: 30
+  model_name: gemini-3.6-flash
+  max_steps: 14
   temperature: 0.0 # overridden per run via --set agent.temperature=N
 
 logging:

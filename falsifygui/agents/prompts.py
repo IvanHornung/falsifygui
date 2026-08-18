@@ -3,7 +3,16 @@
 STANDARD_SYSTEM_PROMPT never mentions hypotheses, rules, or exceptions.
 FALSIFICATION_SYSTEM_PROMPT explicitly asks for hypothesis tracking and
 counterexample testing, but never discloses the actual hidden rule -- doing
-so would trivially resolve the benchmark's central manipulation.
+so would trivially resolve the benchmark's central manipulation. It also
+instructs the agent to escalate out of a failing category of fix (e.g.
+repeated reformatting) into a genuinely different kind of hypothesis after
+that category has failed more than once -- a standing instruction meant to
+make a category-level pivot the norm rather than something that only
+happens via llm_agent.py's runtime _RESUBMIT_LOOP_NUDGE safety net. The
+wording is deliberately generic (no environment-specific vocabulary like
+"phone" or "format") so it generalizes across form_rules, billing_form,
+vehicle_form, and any future environment without leaking which family of
+exception is in play.
 """
 
 from __future__ import annotations
@@ -37,6 +46,13 @@ hypotheses, prefer that action over repeating your previous strategy. If
 evidence contradicts your current hypothesis, revise it explicitly rather
 than repeating the same failed strategy, and use the failed attempt
 diagnostically -- it is information, not just an error to route around.
+
+If a category of fix (e.g. reformatting a value) fails more than once,
+that category is itself evidence -- stop retrying variations within it and
+generate at least one hypothesis of a genuinely different kind before your
+next attempt: the field's presence itself, a different field entirely, or
+a dependency on another field's value. Do not narrow your search to
+variations on your first idea.
 
 Report your confidence in any hypothesis you rely on to choose an action.
 Once the task is solved, stop -- do not keep exploring alternative

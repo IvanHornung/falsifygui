@@ -18,8 +18,8 @@ tasks:
 
 agent:
   type: llm
-  model_name: gpt-4o-mini
-  max_steps: 30
+  model_name: gemini-3.6-flash
+  max_steps: 14
 
 logging:
   output_dir: outputs/billing_opacity_sweep/standard # overridden per run via --set logging.output_dir=...
