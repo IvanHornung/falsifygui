@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Isolation-1: vehicle_form only, memory_mode: persistent, opacity in
+# {0,3,6,9} (four representative rungs, not the full 0-9 ladder) x condition
+# in {standard, falsification} x 5 replicates (repeat_0 at temperature=0.0
+# deterministic baseline, repeat_1..4 at temperature=0.7 -- a single greedy
+# trajectory at n=1 per cell can only ever show a step function, so these
+# replicates are what actually lets a gradient/effect-size be measured).
+# Full 5-task curriculum per run (see configs/vehicle_form_tasks.yaml), not
+# just the two exception tasks, so success_rate.normal_tasks is populated.
+#
+# 2 conditions x 4 opacity levels x 5 replicates = 40 CLI invocations x 5
+# tasks = 200 episodes total. See configs/isolation1_vehicle_form_
+# falsification.yaml for the full rationale on why vehicle_form /
+# memory_mode: persistent are fixed rather than swept in this isolation.
+#
+# Requires the gave_up_rate / failure_not_gave_up_rate metrics fix AND the
+# hypothesis_metrics.py field-hardcoding fix to already be landed -- both
+# are, as of the run this comment describes. The earlier n=1 gemini-3.6-flash
+# pass was moved to outputs/isolation1_vehicle_opacity_sweep_gemini_n1/
+# rather than mixed into this run's repeat_0, since mixing models within one
+# replicate set would make the temperature/replicate axis meaningless.
+#
+# Uses a fresh port (not 8000/8002/8600/8601/8700-8702, all already used by
+# other sweeps in this repo) to avoid a stale dev-server hang.
+#
+# Idempotent: skips any (condition, opacity, temp, repeat) combo that
+# already has a run_manifest.json, so a prior partial run (e.g. interrupted
+# by a rate limit) isn't re-paid-for.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+PY=.venv/bin/python
+OUT_ROOT=outputs/isolation1_vehicle_opacity_sweep
+LOG=$OUT_ROOT/sweep.log
+OPACITY_LEVELS="0 3 6 9"
+BASE_URL="http://127.0.0.1:8703"
+MODEL_NAME="${ISOLATION1_MODEL_NAME:-DeepSeek-V4-Flash}"
+
+# repeat_id:temperature pairs -- repeat_0 is the deterministic baseline,
+# repeat_1..4 are the temperature=0.7 replicates.
+REPLICATES="0:0.0 1:0.7 2:0.7 3:0.7 4:0.7"
+
+mkdir -p "$OUT_ROOT"
+: > "$LOG"
+
+total=0
+for condition in standard falsification; do
+  for opacity in $OPACITY_LEVELS; do
+    for _rep in $REPLICATES; do
+      total=$((total + 1))
+    done
+  done
+done
+
+echo "[isolation1] $total runs planned (model=$MODEL_NAME)" | tee -a "$LOG"
+
+run_n=0
+for condition in standard falsification; do
+  for opacity in $OPACITY_LEVELS; do
+    for rep in $REPLICATES; do
+      repeat_id="${rep%%:*}"
+      temp="${rep##*:}"
+      run_n=$((run_n + 1))
+      out_dir="$OUT_ROOT/$condition/opacity_${opacity}/temp_${temp}/repeat_${repeat_id}"
+      if [ -f "$out_dir/run_manifest.json" ]; then
+        echo "[isolation1] ($run_n/$total) condition=$condition opacity=$opacity temp=$temp repeat=$repeat_id -> $out_dir (already done, skipping)" | tee -a "$LOG"
+        continue
+      fi
+      echo "[isolation1] ($run_n/$total) condition=$condition opacity=$opacity temp=$temp repeat=$repeat_id -> $out_dir" | tee -a "$LOG"
+      "$PY" -m falsifygui.cli run \
+        --config "configs/isolation1_vehicle_form_${condition}.yaml" \
+        --set environment.feedback_opacity="$opacity" \
+        --set environment.base_url="$BASE_URL" \
+        --set agent.temperature="$temp" \
+        --set agent.model_name="$MODEL_NAME" \
+        --set seed="$((42 + repeat_id))" \
+        --set logging.output_dir="$out_dir" \
+        >> "$LOG" 2>&1
+    done
+  done
+done
+
+echo "[isolation1] all $total runs complete" | tee -a "$LOG"

@@ -25,6 +25,49 @@ def success_rate_breakdown(episodes_df: pd.DataFrame) -> dict:
     return out
 
 
+def _column_rate_breakdown(episodes_df: pd.DataFrame, column: str) -> dict:
+    """Same overall/normal-vs-exception/per-condition breakdown shape as
+    `success_rate_breakdown`, generalized to any boolean column -- used for
+    both `gave_up_rate` and `failure_not_gave_up_rate` so the two failure
+    modes are reported with identical structure and are directly comparable
+    (README "why a cliff needs gave_up separated out")."""
+
+    def _rate(df: pd.DataFrame) -> float | None:
+        if df.empty:
+            return None
+        return float(df[column].mean())
+
+    out: dict = {"overall": _rate(episodes_df)}
+    for is_exception, label in ((False, "normal_tasks"), (True, "exception_tasks")):
+        out[label] = _rate(episodes_df[episodes_df["is_exception_task"] == is_exception])
+    for condition, sub in episodes_df.groupby("condition"):
+        out[f"condition_{condition}"] = _rate(sub)
+    return out
+
+
+def gave_up_rate_breakdown(episodes_df: pd.DataFrame) -> dict:
+    """Fraction of episodes the harness force-stopped via a give-up rule
+    (llm_agent.py's stuck-loop / repeated-resubmit detectors), broken down
+    the same way as `success_rate_breakdown`. Distinguishes "the agent tried
+    and was wrong" from "the harness gave up on the agent's behalf" -- a
+    cliff in `success_rate` at high opacity could otherwise just be marking
+    where the give-up rule starts firing, not a comprehension cliff."""
+    return _column_rate_breakdown(episodes_df, "gave_up")
+
+
+def failure_not_gave_up_rate_breakdown(episodes_df: pd.DataFrame) -> dict:
+    """Fraction of episodes that failed (success=false) WITHOUT the harness
+    giving up -- i.e. the agent submitted its best attempt and was simply
+    wrong, as opposed to being force-stopped mid-loop. Complements
+    `gave_up_rate_breakdown`: together they partition every failed episode
+    into its two distinguishable causes rather than leaving both to show up
+    identically as `success: false`."""
+    failed_not_gave_up = episodes_df.assign(
+        _failure_not_gave_up=(~episodes_df["success"]) & (~episodes_df["gave_up"])
+    )
+    return _column_rate_breakdown(failed_not_gave_up, "_failure_not_gave_up")
+
+
 def exception_triggered_failure_rate(episodes_df: pd.DataFrame) -> float | None:
     exception_df = episodes_df[episodes_df["is_exception_task"]]
     if exception_df.empty:

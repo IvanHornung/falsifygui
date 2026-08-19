@@ -67,3 +67,5 @@ class TaskInstance(BaseModel):
     rule: TaskRule
     is_exception: bool = False
     notes: str = ""
+    # See form_rules/schemas.py TaskInstance.overgeneralization_fields.
+    overgeneralization_fields: list[str] = Field(default_factory=list)

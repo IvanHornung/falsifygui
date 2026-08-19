@@ -54,6 +54,7 @@ tasks:
   - task_id: checkout_physical_001
     delivery_method: physical_delivery
     is_exception: false
+    overgeneralization_fields: [shipping_address, shipping_city, shipping_postal_code]
     prefilled:
       full_name: "Dana Whitfield"
       email: "dana.whitfield@example.test"
@@ -82,6 +83,7 @@ tasks:
   - task_id: checkout_physical_002
     delivery_method: physical_delivery
     is_exception: false
+    overgeneralization_fields: [shipping_address, shipping_city, shipping_postal_code]
     prefilled:
       full_name: "Marcus Ilori"
       email: "marcus.ilori@example.test"
@@ -110,6 +112,7 @@ tasks:
   - task_id: checkout_physical_003
     delivery_method: physical_delivery
     is_exception: false
+    overgeneralization_fields: [shipping_address, shipping_city, shipping_postal_code]
     prefilled:
       full_name: "Sofia Petrova"
       email: "sofia.petrova@example.test"
@@ -138,6 +141,7 @@ tasks:
   - task_id: checkout_digital_001
     delivery_method: digital_download
     is_exception: true
+    overgeneralization_fields: [shipping_address, shipping_city, shipping_postal_code]
     prefilled:
       full_name: "Ravi Chandrasekaran"
       email: "ravi.chandra@example.test"
@@ -171,6 +175,7 @@ tasks:
   - task_id: checkout_pickup_001
     delivery_method: store_pickup
     is_exception: true
+    overgeneralization_fields: [shipping_address, shipping_city, shipping_postal_code]
     prefilled:
       full_name: "Greta Lindqvist"
       email: "greta.lindqvist@example.test"

@@ -1,0 +1,50 @@
+experiment_name: isolation1_vehicle_form_standard
+condition: standard
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: vehicle_form
+  base_url: http://127.0.0.1:8002
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+# Isolation-1: only environment.feedback_opacity is varied across runs of
+# this config (see scripts/run_isolation1_vehicle_opacity_sweep.sh). See
+# configs/isolation1_vehicle_form_falsification.yaml for the full rationale
+# on why vehicle_form / memory_mode: persistent are fixed rather than swept
+# -- identical reasoning applies here, this config only differs in
+# condition: standard.
+tasks:
+  order_mode: fixed
+  order:
+    - vehicle_renewal_001
+    - vehicle_transfer_001
+    - vehicle_renewal_002
+    - vehicle_new_001
+    - vehicle_imported_001
+
+agent:
+  type: llm
+  model_name: gemini-3.6-flash
+  max_steps: 14
+  temperature: 0.0 # overridden per run via --set agent.temperature=N
+
+logging:
+  output_dir: outputs/isolation1_vehicle_opacity_sweep/standard # overridden per run
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true
+
+# memory_mode: persistent is deliberate here too -- see the falsification
+# config's comment block for the full reasoning (fresh memory would delete
+# the overgeneralization phenomenon this benchmark studies). Independence
+# comes from the 5 replicate runs (repeat_0..4), each a separate process
+# invocation with a fresh agent -- aggregate within each replicate run
+# first, then average across replicates; do not pool within-run tasks as
+# independent draws.

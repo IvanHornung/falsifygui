@@ -35,7 +35,17 @@ APP_DIR = Path(__file__).resolve().parent
 ADMIN_TOKEN = os.environ.get("FALSIFYGUI_ADMIN_TOKEN", "dev-admin-token")
 
 GRADED_GENERIC_TAIL = (
-    "This registration could not be completed with the supplied plate information.",
+    # "vehicle" here is generic to the whole registration category (mirrors
+    # billing_form's "delivery configuration"), not the specific field --
+    # this rung must stay zero-fact like graded_feedback_message's own
+    # level 4, or opacity ceases to be monotonic. Was "...supplied plate
+    # information" until 2026-08-18: that leaked the target field name back
+    # in one level after the ladder had already dropped to zero facts,
+    # making level 5 *less* opaque than level 4 in the one sense that
+    # matters. Caught by inspection, not by the test suite -- the existing
+    # zero-fact regression test only covered the default generic tail, not
+    # any environment's override (see test_feedback_opacity.py).
+    "This registration could not be completed with the supplied vehicle information.",
     "This registration could not be completed with the supplied information.",
     "This request could not be processed.",
     "Submission failed.",

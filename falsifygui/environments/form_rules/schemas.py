@@ -65,6 +65,15 @@ class TaskInstance(BaseModel):
     rule: TaskRule
     is_exception: bool = False
     notes: str = ""
+    # The field(s) this task's curriculum-level overgeneralization is about
+    # (e.g. ["phone"]) -- internal-only metadata for hypothesis_metrics.py,
+    # never shown to the agent. Explicit rather than derived from constraint
+    # operators, since the exception field isn't structurally identifiable
+    # across environments (form_rules uses an unconditional `forbidden` for
+    # its exception; vehicle_form/billing_form use `forbidden_if`/
+    # `required_if` with a `condition`) -- see README "Adding a new
+    # exception family".
+    overgeneralization_fields: list[str] = Field(default_factory=list)
 
 
 class FormSubmission(BaseModel):

@@ -1,6 +1,57 @@
 import pandas as pd
 
-from falsifygui.metrics.task_metrics import steps_to_constraint_resolution
+from falsifygui.metrics.task_metrics import (
+    failure_not_gave_up_rate_breakdown,
+    gave_up_rate_breakdown,
+    steps_to_constraint_resolution,
+)
+
+
+def _episode(success, gave_up, is_exception_task=False, condition="standard"):
+    return {
+        "success": success,
+        "gave_up": gave_up,
+        "is_exception_task": is_exception_task,
+        "condition": condition,
+    }
+
+
+def test_gave_up_episode_is_counted_in_gave_up_rate_and_excluded_from_failure_not_gave_up_rate():
+    episodes_df = pd.DataFrame(
+        [
+            _episode(success=False, gave_up=True),  # harness force-stop
+            _episode(success=False, gave_up=False),  # tried in good faith, wrong
+            _episode(success=True, gave_up=False),
+        ]
+    )
+    gave_up = gave_up_rate_breakdown(episodes_df)
+    failure_not_gave_up = failure_not_gave_up_rate_breakdown(episodes_df)
+    assert gave_up["overall"] == 1 / 3
+    assert failure_not_gave_up["overall"] == 1 / 3  # only the second episode
+
+
+def test_gave_up_rate_breakdown_matches_success_rate_breakdown_shape():
+    episodes_df = pd.DataFrame(
+        [
+            _episode(success=False, gave_up=True, is_exception_task=True, condition="falsification"),
+            _episode(success=True, gave_up=False, is_exception_task=False, condition="standard"),
+        ]
+    )
+    breakdown = gave_up_rate_breakdown(episodes_df)
+    assert set(breakdown) == {"overall", "normal_tasks", "exception_tasks", "condition_falsification", "condition_standard"}
+    assert breakdown["exception_tasks"] == 1.0
+    assert breakdown["normal_tasks"] == 0.0
+    assert breakdown["condition_falsification"] == 1.0
+    assert breakdown["condition_standard"] == 0.0
+
+
+def test_success_and_gave_up_true_is_still_a_success_not_a_give_up_failure():
+    # gave_up=true and success=true can co-occur in principle (e.g. a task
+    # that had already succeeded before a give-up rule would have fired) --
+    # failure_not_gave_up_rate must only count success=false episodes.
+    episodes_df = pd.DataFrame([_episode(success=True, gave_up=True)])
+    assert gave_up_rate_breakdown(episodes_df)["overall"] == 1.0
+    assert failure_not_gave_up_rate_breakdown(episodes_df)["overall"] == 0.0
 
 
 def _step(episode_id, step_index, action, violated_constraints):

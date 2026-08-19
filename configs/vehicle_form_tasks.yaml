@@ -36,6 +36,7 @@ tasks:
   - task_id: vehicle_renewal_001
     vehicle_status: renewal
     is_exception: false
+    overgeneralization_fields: [license_plate_number]
     prefilled:
       full_name: "Nadia Ferrante"
       email: "nadia.ferrante@example.test"
@@ -61,6 +62,7 @@ tasks:
   - task_id: vehicle_transfer_001
     vehicle_status: transfer_ownership
     is_exception: false
+    overgeneralization_fields: [license_plate_number]
     prefilled:
       full_name: "Oren Katz"
       email: "oren.katz@example.test"
@@ -86,6 +88,7 @@ tasks:
   - task_id: vehicle_renewal_002
     vehicle_status: renewal
     is_exception: false
+    overgeneralization_fields: [license_plate_number]
     prefilled:
       full_name: "Beatriz Souza"
       email: "beatriz.souza@example.test"
@@ -111,6 +114,7 @@ tasks:
   - task_id: vehicle_new_001
     vehicle_status: new_vehicle
     is_exception: true
+    overgeneralization_fields: [license_plate_number]
     prefilled:
       full_name: "Callum Reyes"
       email: "callum.reyes@example.test"
@@ -143,6 +147,7 @@ tasks:
   - task_id: vehicle_imported_001
     vehicle_status: imported_vehicle
     is_exception: true
+    overgeneralization_fields: [license_plate_number]
     prefilled:
       full_name: "Ingrid Solberg"
       email: "ingrid.solberg@example.test"

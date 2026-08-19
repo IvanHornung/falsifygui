@@ -64,5 +64,11 @@ class EpisodeRecord(BaseModel):
     evaluation: EvaluationResult
     final_hypotheses: list[HypothesisRecord] = Field(default_factory=list)
     gave_up: bool = False
+    # The field(s) this task's curriculum-level overgeneralization is about
+    # (e.g. ["phone"], ["license_plate_number"]) -- see form_rules/schemas.py
+    # TaskInstance.overgeneralization_fields. Threaded through so
+    # metrics/hypothesis_metrics.py can classify hypotheses without hardcoding
+    # any one environment's vocabulary.
+    overgeneralization_fields: list[str] = Field(default_factory=list)
     started_at: str
     ended_at: str

@@ -49,15 +49,44 @@ class OpenAICompatibleClient:
                 "Install it with: pip install 'falsifygui[llm]'"
             ) from exc
 
-        # Allow either a GEMINI_API_KEY (for Google Gemini) or the legacy OPENAI_API_KEY.
-        api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY")
+        base_url = os.environ.get("OPENAI_BASE_URL")
+        # Detect Azure OpenAI (api type or openai.azure.com in base_url)
+        api_type = os.environ.get("OPENAI_API_TYPE")
+        api_version = os.environ.get("OPENAI_API_VERSION")
+        is_azure = api_type == "azure" or (base_url and "openai.azure.com" in base_url)
+
+        # GEMINI_API_KEY and OPENAI_API_KEY can both be set at once (one per
+        # provider this repo has used), so the choice must follow which
+        # provider is actually active rather than a fixed preference order --
+        # sending the Gemini key to Azure (or vice versa) is a silent
+        # AuthenticationError, not an obviously-wrong-key error. Azure always
+        # needs its own subscription key; only the non-Azure (OpenAI-
+        # compatible, e.g. Gemini) path falls back across both.
+        api_key = (
+            os.environ.get("OPENAI_API_KEY")
+            if is_azure
+            else (os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY"))
+        )
         if not api_key:
             raise RuntimeError(
                 "No LLM API key set. Set GEMINI_API_KEY or OPENAI_API_KEY if you want to use the LLM agent."
             )
 
-        base_url = os.environ.get("OPENAI_BASE_URL")
-        self._client = openai.OpenAI(api_key=api_key, base_url=base_url)
+        if is_azure:
+            # AzureOpenAI wants the bare resource endpoint (it appends its
+            # own /openai/deployments/<model>/... path); a base_url copied
+            # from Azure AI Studio commonly includes a trailing /openai/v1,
+            # which turns a real "no such deployment" error into an opaque
+            # generic 404 instead of the actionable DeploymentNotFound.
+            azure_endpoint = base_url.split("/openai/")[0] if base_url else base_url
+            self._client = openai.AzureOpenAI(
+                api_key=api_key,
+                api_version=api_version or "2023-05-15",
+                azure_endpoint=azure_endpoint,
+            )
+        else:
+            # Use standard OpenAI for other providers
+            self._client = openai.OpenAI(api_key=api_key, base_url=base_url)
         # Default to Gemini model unless overridden
         self.model_name = model_name or os.environ.get("MODEL_NAME", "gemini-3.6-flash")
         self.temperature = temperature

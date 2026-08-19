@@ -35,6 +35,7 @@ def load_task_instances(path: str | Path = DEFAULT_TASKS_PATH) -> dict[str, Task
             rule=rule,
             is_exception=entry.get("is_exception", False),
             notes=entry.get("notes", ""),
+            overgeneralization_fields=entry.get("overgeneralization_fields", []),
         )
         instances[instance.task_id] = instance
     return instances

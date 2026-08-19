@@ -288,6 +288,7 @@ def _run_episode(
         evaluation=evaluation,
         final_hypotheses=report.final_hypotheses,
         gave_up=report.gave_up,
+        overgeneralization_fields=task_instance.overgeneralization_fields,
         started_at=started_at,
         ended_at=ended_at,
     )

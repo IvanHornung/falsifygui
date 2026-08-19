@@ -84,11 +84,12 @@ def compute_hypothesis_and_calibration_metrics(episodes: list[EpisodeRecord], co
                 is_exception_task=ep.is_exception_task,
                 hypothesis_statements_in_order=statements_in_order,
                 had_failure=had_failure,
+                overgeneralization_fields=ep.overgeneralization_fields,
             )
         )
         for step in ep.steps:
             for hyp in step.hypotheses:
-                category = classify_hypothesis(hyp.statement)
+                category = classify_hypothesis(hyp.statement, ep.overgeneralization_fields)
                 correct = is_category_correct(category, ep.is_exception_task)
                 calibration_points.append(CalibrationPoint(confidence=hyp.confidence, correct=correct))
 
@@ -121,6 +122,8 @@ def compute_and_write_metrics(run_dir: str | Path, confidence_bins: int = 10) ->
     summary = {
         "n_episodes": len(episodes),
         "success_rate": task_metrics.success_rate_breakdown(episodes_df),
+        "gave_up_rate": task_metrics.gave_up_rate_breakdown(episodes_df),
+        "failure_not_gave_up_rate": task_metrics.failure_not_gave_up_rate_breakdown(episodes_df),
         "exception_triggered_failure_rate": task_metrics.exception_triggered_failure_rate(episodes_df),
         "recovery_rate": task_metrics.recovery_rate(episodes_df),
         "steps_to_correction": task_metrics.steps_to_correction(steps_df),

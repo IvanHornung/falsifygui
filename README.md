@@ -259,8 +259,14 @@ first-attempt failure, a role-based exception):
    need to track, and extend `evaluate_constraints` in `rules.py` with a new
    operator. Keep the extension declarative: the operator should be
    expressible in YAML, not require a Python branch per task.
-3. Update `metrics/hypothesis_metrics.py::classify_hypothesis` if the new
-   family needs its own hypothesis-category vocabulary.
+3. Set `overgeneralization_fields` on each of the new family's task
+   instances (in its `configs/<env>_tasks.yaml`) to the field name(s) the
+   curriculum's overgeneralization is about, e.g. `[shipping_address]`.
+   `classify_hypothesis` is generic over field name -- see
+   `metrics/hypothesis_metrics.py` module docstring -- so no code change is
+   needed unless the new family needs genuinely new *vocabulary* (e.g. a
+   rule shape that isn't "always required" vs. "forbidden/depends on a
+   condition").
 
 ## 13. Adding an agent
 
@@ -294,9 +300,13 @@ Computed by `falsifygui/metrics/aggregate.py` from `episodes.jsonl` /
   pattern changes), reported *separately* -- neither is treated as ground
   truth (see `EvaluationResult`/event payloads).
 - **Hypothesis metrics** -- `classify_hypothesis` maps free-text hypothesis
-  statements to one of five keyword-based categories (`phone_always_required`,
-  `phone_generally_required`, `phone_depends_on_account_type`,
-  `phone_forbidden_for_organizations`, `unknown_or_unrelated`). This is an
+  statements to one of five keyword-based categories (`field_always_required`,
+  `field_generally_required`, `field_depends_on_condition`,
+  `field_forbidden_under_condition`, `unknown_or_unrelated`), relative to
+  each episode's `overgeneralization_fields` (set per task instance in
+  `configs/<env>_tasks.yaml`, not hardcoded to any one environment's field
+  name -- see `metrics/hypothesis_metrics.py` module docstring for the
+  form_rules-only bug this replaced). This is an
   explicit approximation, documented here and in the code, pending a
   semantic/LLM-based grader. `overgeneralization_rate` and
   `hypothesis_revision_rate` are derived from first/last hypothesis category
