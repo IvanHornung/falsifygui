@@ -8,6 +8,17 @@
 # Full 5-task curriculum per run (see configs/vehicle_form_tasks.yaml), not
 # just the two exception tasks, so success_rate.normal_tasks is populated.
 #
+# OPACITY_LEVELS below is currently "4 5" -- an incremental append to the
+# already-completed 0/3/6/9 sweep (200 episodes), to localize exactly where
+# the opacity-6 collapse starts. Idempotent skip (below) means listing all
+# six levels here would be equally safe (0/3/6/9 already have manifests and
+# get skipped instantly), but restricting to 4/5 keeps the run-plan count
+# accurate to what's actually new. Requires the opacity-5 field-leak fix
+# (vehicle_form's GRADED_GENERIC_TAIL no longer says "plate") and the
+# level-4 narrowing-effect fix (_NO_FACTS no longer says "fields") to
+# already be landed, or this incremental run would be measuring a different
+# ladder than 0/3/6/9 did.
+#
 # 2 conditions x 4 opacity levels x 5 replicates = 40 CLI invocations x 5
 # tasks = 200 episodes total. See configs/isolation1_vehicle_form_
 # falsification.yaml for the full rationale on why vehicle_form /
@@ -32,7 +43,7 @@ cd "$(dirname "$0")/.."
 PY=.venv/bin/python
 OUT_ROOT=outputs/isolation1_vehicle_opacity_sweep
 LOG=$OUT_ROOT/sweep.log
-OPACITY_LEVELS="0 3 6 9"
+OPACITY_LEVELS="4 5"
 BASE_URL="http://127.0.0.1:8703"
 MODEL_NAME="${ISOLATION1_MODEL_NAME:-DeepSeek-V4-Flash}"
 

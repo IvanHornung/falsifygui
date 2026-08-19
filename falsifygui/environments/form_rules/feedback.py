@@ -25,7 +25,7 @@ Per-operator fact matrix (specific[i] = level i, i in 0..4):
     1: FIELD+COND+ACTION       "The X must be removed for Y before you resubmit."
     2: FIELD+COND              "The X must be left blank for Y."
     3: FIELD                   "X is not accepted."
-    4: (none)                  "There is an issue with one of the submitted fields."
+    4: (none)                  "There is an issue with your submission."
 
   required / required_if: same shape, RULE/ACTION reworded for "add a value"
   instead of "remove it".
@@ -37,7 +37,7 @@ Per-operator fact matrix (specific[i] = level i, i in 0..4):
        fact drop; documented here rather than silently collapsing two rungs)
     2: FIELD+COND         "The X field has an unacceptable value for Y."
     3: FIELD              "X has an unacceptable value."
-    4: (none)             "There is an issue with one of the submitted fields."
+    4: (none)             "There is an issue with your submission."
 
 No level, at any opacity, may name or rule out a specific action an agent
 might take (e.g. "this is not a formatting issue") -- that would be
@@ -45,6 +45,15 @@ meta-knowledge about failure modes bleeding into the environment text
 itself, not information about the rule, and would silently advantage
 whichever condition/opacity level happens to pre-empt the agent's actual
 confusion. Facts only.
+
+The fact checklist above (FIELD/COND/RULE/ACTION) doesn't catch every way a
+"zero fact" message can still narrow the space of plausible causes. Level 4's
+text was originally "...one of the submitted fields," which scores 0 on the
+checklist but still rules out non-field causes (server error, auth, rate
+limit) -- a real narrowing effect the checklist misses. Rewritten to "There
+is an issue with your submission," which rules out nothing extra either.
+Keep level 4 (and any environment's generic_tail[0], i.e. level 5) free of
+category words like "fields," not just free of named facts.
 """
 
 from __future__ import annotations
@@ -109,7 +118,7 @@ def graded_feedback_message(
     label = _field_label(constraint.field)
     condition_text = _condition_text(constraint)
 
-    _NO_FACTS = "There is an issue with one of the submitted fields."
+    _NO_FACTS = "There is an issue with your submission."
 
     if constraint.operator in ("forbidden", "forbidden_if"):
         specific = (
