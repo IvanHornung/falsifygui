@@ -1,0 +1,71 @@
+experiment_name: zeroshot_vehicle_form_falsification
+condition: falsification
+seed: 42
+memory_mode: reset_each_task
+
+environment:
+  name: vehicle_form
+  base_url: http://127.0.0.1:8752
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+# Zero-shot control for the priors-vs-feedback substitution claim.
+#
+# The isolation-1/2/3 sweeps all run the full 5-task curriculum: 3 normal
+# tasks establish the apparent rule, then 2 exception tasks break it. That
+# design cannot separate two channels an agent could use to get the exception
+# right -- the feedback it receives after failing, and whatever it already
+# knows about the world. billing_form solves its exception 82% of the time at
+# opacity 9, where the entire error text is "Error." and carries no facts at
+# all, which no amount of feedback-based learning explains.
+#
+# This config removes the curriculum and the memory carryover entirely: the
+# agent meets the exception task cold, with fresh memory and no prior
+# examples to overgeneralize from. Whatever it solves here it solved from
+# priors alone. The prediction, if the substitution account is right:
+# billing_form stays high (its rule is recoverable from world knowledge),
+# form_rules stays at zero (its rule is arbitrary and unguessable), and
+# vehicle_form lands in between.
+#
+# memory_mode is reset_each_task here, unlike every other config in this repo,
+# and that is the entire point -- persistent would reintroduce the carryover
+# this control exists to remove.
+tasks:
+  order_mode: fixed
+  order:
+    - vehicle_new_001
+    - vehicle_imported_001
+
+agent:
+  type: llm
+  model_name: gemini-3.6-flash
+  max_steps: 14
+  temperature: 0.0 # overridden per run via --set agent.temperature=N
+
+logging:
+  output_dir: outputs/zeroshot_control/vehicle_form/falsification # overridden per run
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true
+
+# memory_mode: persistent is deliberate, not a leftover default. Under
+# memory_mode: fresh, runner.py calls agent.reset() before every task in the
+# curriculum (see `if is_first_episode or not use_persistent_memory:
+# agent.reset(...)`), including the exception tasks -- so the exception task
+# would never see the normal tasks that precede it in the same run, and the
+# agent would never form the "apparent rule" (plate always required) it's
+# supposed to be overgeneralizing from before hitting the exception. That
+# would delete the phenomenon this benchmark exists to study, not fix a bug.
+#
+# Statistical independence instead comes from the replicate axis: each of
+# the 5 replicate runs (repeat_0..4, see the sweep script) is a separate
+# process invocation with a fresh agent -- that is the actual unit of
+# independence. When computing per-cell statistics, aggregate within each
+# replicate run first (e.g. that run's exception-task success rate), THEN
+# average across the 5 replicate runs -- do not pool the 5 within-run task
+# observations as if they were independent draws.
