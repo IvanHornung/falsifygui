@@ -41,10 +41,12 @@ PY=.venv/bin/python
 
 ARM="${ARM:-2rule}"
 case "$ARM" in
-  1rule|2rule) ;;
-  *) echo "Unknown ARM='$ARM' (expected 1rule or 2rule)" >&2; exit 1 ;;
+  1rule|2rule|2concept) ;;
+  *) echo "Unknown ARM='$ARM' (expected 1rule, 2rule or 2concept)" >&2; exit 1 ;;
 esac
 export FALSIFYGUI_BILLING_FORM_TASKS="configs/billing_form_tasks_${ARM}.yaml"
+# the 2concept arm swaps one exception task, so it needs its own config
+CFG_PREFIX="rulecount"; [ "$ARM" = "2concept" ] && CFG_PREFIX="twoconcept"
 
 case "${RULECOUNT_MODEL:-grok}" in
   grok)
@@ -64,6 +66,7 @@ esac
 # process, and a server already running with one arm's tasks would silently
 # serve them to the other.
 [ "$ARM" = "1rule" ] && APP_PORT=$((APP_PORT + 1))
+[ "$ARM" = "2concept" ] && APP_PORT=$((APP_PORT + 20))
 
 export OPENAI_BASE_URL="$AZURE_BASE_URL"
 OUT_ROOT="outputs/rulecount_billing/${RULECOUNT_MODEL:-grok}/${ARM}"
@@ -95,7 +98,7 @@ for condition in standard falsification; do
       fi
       echo "[rulecount] ($run_n/$total) $condition op=$opacity t=$temp r=$repeat_id" | tee -a "$LOG"
       "$PY" -m falsifygui.cli run \
-        --config "configs/rulecount_billing_form_${condition}.yaml" \
+        --config "configs/${CFG_PREFIX}_billing_form_${condition}.yaml" \
         --set environment.feedback_opacity="$opacity" \
         --set environment.base_url="$BASE_URL" \
         --set agent.temperature="$temp" \

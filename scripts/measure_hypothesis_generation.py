@@ -90,6 +90,24 @@ ENVIRONMENTS = {
             ("Order notes", "Leave with the building concierge if nobody answers."),
         ],
     },
+    # Rule B of the TWO-CONCEPT arm, probed in isolation: shipping is already
+    # blank so the delivery rule is satisfied, leaving only the payment rule.
+    # This is the control that decides whether a collapse in that arm is about
+    # rule count or about the second rule simply being unguessable.
+    "billing_payment_rule": {
+        "fields": ["payment_method"],
+        "field_desc": "the payment method field",
+        "case_noun": "order",
+        "task": "Place an order for in-store pickup using the information below.",
+        "form": [
+            ("Full name", "Ravi Chandrasekaran"),
+            ("Email address", "ravi.chandra@example.test"),
+            ("Shipping address", ""),
+            ("Shipping city", ""),
+            ("Shipping postal code", ""),
+            ("Payment method", "credit_card"),
+        ],
+    },
     "vehicle_form": {
         "fields": ["license_plate_number"],
         "field_desc": "the license plate number field",

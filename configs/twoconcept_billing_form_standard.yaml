@@ -1,0 +1,48 @@
+experiment_name: twoconcept_billing_form_standard
+condition: standard
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: billing_form
+  base_url: http://127.0.0.1:8810 # overridden per run
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+# Rule-COUNT manipulation. Run with FALSIFYGUI_BILLING_FORM_TASKS pointed at
+# either configs/billing_form_tasks_1rule.yaml (control) or
+# configs/billing_form_tasks_2rule.yaml (treatment) -- see those files for the
+# design. The two arms differ ONLY in how many constraints the exception tasks
+# carry; the form the agent sees is identical, notes included.
+#
+# Opacity is swept over {0, 9} and both are load-bearing. Opacity 9 is where a
+# correct-but-incomplete fix becomes indistinguishable from a wrong one, since
+# the environment reports one violation at a time and at that rung reports no
+# facts at all. Opacity 0 is the control that separates "partial progress is
+# invisible" from "two rules is simply harder": there the feedback names one
+# violation at a time and should walk the agent through both rules.
+tasks:
+  order_mode: fixed
+  order:
+    - checkout_physical_001
+    - checkout_physical_002
+    - checkout_physical_003
+    - checkout_pickup_001
+    - checkout_pickup_002
+
+agent:
+  type: llm
+  model_name: gemini-3.6-flash # overridden per run via --set agent.model_name=...
+  max_steps: 14
+  temperature: 0.0 # overridden per run via --set agent.temperature=N
+
+logging:
+  output_dir: outputs/twoconcept_billing/standard # overridden per run
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true

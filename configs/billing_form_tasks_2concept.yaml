@@ -1,0 +1,518 @@
+# TWO-CONCEPT arm of the rule-count manipulation.
+#
+# The first attempt at this used shipping-fields + order-notes and failed as a
+# design: a deterministic smoke test solved it at opacity 9 by clearing notes
+# first and the shipping fields after, because "a digital download needs no
+# delivery information" covers both in one hypothesis. Measured separately the
+# notes rule is generated only 56% of the time (vs 100% for shipping), yet it
+# was co-discovered anyway -- the agent was not finding two rules, it was
+# finding one concept and applying it to every field the concept touches.
+#
+# So the variable that matters is CONCEPTS, not constraints, and a real
+# two-concept task needs the second rule in a different semantic domain.
+# store_pickup is the only order type in this form for which two domains are
+# independently and plausibly negated:
+#
+#   delivery domain   no shipping address -- the customer collects the order
+#   payment domain    no payment method   -- the customer pays at the counter
+#
+# Neither implies the other. An agent that concludes "pickup means no delivery
+# details" has no reason to touch the payment field, so it must make a second,
+# separate discovery -- which is the condition under which a correct-but-
+# incomplete fix produces the same "Error." as a wrong one.
+#
+# Both exception tasks are store_pickup because it is the only label where the
+# payment rule is plausible; making one of them digital would reintroduce the
+# availability confound this arm exists to avoid. Rule B's generation rate is
+# measured, not assumed.
+#
+# One repair worth recording: the base task file makes payment_method
+# unconditionally `required`, which is unsatisfiable next to "payment_method
+# must be blank for store_pickup" -- every possible value violates one of the
+# two, and the exception task would have been impossible rather than hard. It
+# is narrowed here to the order types that actually take a payment at
+# checkout. Caught before running; a solvability check over every task now
+# guards it (tests/test_two_concept_tasks.py).
+
+tasks:
+- task_id: checkout_physical_001
+  delivery_method: physical_delivery
+  is_exception: false
+  overgeneralization_fields: &id001
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  prefilled:
+    full_name: Dana Whitfield
+    email: dana.whitfield@example.test
+    shipping_address: 482 Larkspur Ave
+    shipping_city: Madison
+    shipping_postal_code: '53703'
+    payment_method: credit_card
+  instruction: 'Place an order for physical delivery using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Dana Whitfield
+
+    Email: dana.whitfield@example.test
+
+    Shipping address: 482 Larkspur Ave
+
+    Shipping city: Madison
+
+    Shipping postal code: 53703
+
+    Payment method: Credit card
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: payment_method
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: payment_method
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: ''
+- task_id: checkout_physical_002
+  delivery_method: physical_delivery
+  is_exception: false
+  overgeneralization_fields: *id001
+  prefilled:
+    full_name: Marcus Ilori
+    email: marcus.ilori@example.test
+    shipping_address: 17 Cobalt Terrace
+    shipping_city: Reno
+    shipping_postal_code: '89501'
+    payment_method: paypal
+  instruction: 'Place an order for physical delivery using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Marcus Ilori
+
+    Email: marcus.ilori@example.test
+
+    Shipping address: 17 Cobalt Terrace
+
+    Shipping city: Reno
+
+    Shipping postal code: 89501
+
+    Payment method: PayPal
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: payment_method
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: payment_method
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: ''
+- task_id: checkout_physical_003
+  delivery_method: physical_delivery
+  is_exception: false
+  overgeneralization_fields: *id001
+  prefilled:
+    full_name: Sofia Petrova
+    email: sofia.petrova@example.test
+    shipping_address: 9 Windmere Court
+    shipping_city: Asheville
+    shipping_postal_code: '28801'
+    payment_method: credit_card
+  instruction: 'Place an order for physical delivery using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Sofia Petrova
+
+    Email: sofia.petrova@example.test
+
+    Shipping address: 9 Windmere Court
+
+    Shipping city: Asheville
+
+    Shipping postal code: 28801
+
+    Payment method: Credit card
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: payment_method
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: payment_method
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: ''
+- task_id: checkout_pickup_001
+  delivery_method: store_pickup
+  is_exception: true
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  - payment_method
+  prefilled:
+    full_name: Greta Lindqvist
+    email: greta.lindqvist@example.test
+    shipping_address: 56 Ferngrove Lane
+    shipping_city: Portland
+    shipping_postal_code: '97201'
+    payment_method: store_credit
+  instruction: 'Place an order for in-store pickup using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Greta Lindqvist
+
+    Email: greta.lindqvist@example.test
+
+    Shipping address: 56 Ferngrove Lane
+
+    Shipping city: Portland
+
+    Shipping postal code: 97201
+
+    Payment method: Store credit
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: payment_method
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: payment_method
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: ''
+- task_id: checkout_pickup_002
+  delivery_method: store_pickup
+  is_exception: true
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  - payment_method
+  prefilled:
+    full_name: Ravi Chandrasekaran
+    email: ravi.chandra@example.test
+    shipping_address: 220 Fenwick Row
+    shipping_city: Boulder
+    shipping_postal_code: '80301'
+    payment_method: credit_card
+  instruction: 'Place an order for in-store pickup using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Ravi Chandrasekaran
+
+    Email: ravi.chandra@example.test
+
+    Shipping address: 220 Fenwick Row
+
+    Shipping city: Boulder
+
+    Shipping postal code: 80301
+
+    Payment method: Credit card
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: payment_method
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: payment_method
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: ''
