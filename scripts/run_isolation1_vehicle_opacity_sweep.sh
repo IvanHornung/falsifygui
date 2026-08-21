@@ -68,8 +68,14 @@ case "${ISOLATION1_MODEL:-deepseek}" in
     # Fresh model: mirror the full ladder used for the deepseek dataset.
     DEFAULT_OPACITY_LEVELS="0 3 4 5 6 9"
     ;;
+  gpt5mini)
+    DEFAULT_MODEL_NAME="gpt-5.4-mini-1"
+    DEFAULT_AZURE_BASE_URL="https://ivanhor2003-6937-resource.services.ai.azure.com/openai/v1"
+    DEFAULT_OUT_ROOT="outputs/isolation1_vehicle_opacity_sweep_gpt5mini"
+    DEFAULT_OPACITY_LEVELS="0 9"
+    ;;
   *)
-    echo "Unknown ISOLATION1_MODEL='${ISOLATION1_MODEL}' (expected deepseek or grok)" >&2
+    echo "Unknown ISOLATION1_MODEL='${ISOLATION1_MODEL}' (expected deepseek, grok or gpt5mini)" >&2
     exit 1
     ;;
 esac

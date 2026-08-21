@@ -51,8 +51,13 @@ case "${ISOLATION3_MODEL:-deepseek}" in
     AZURE_BASE_URL="https://ivanhor2003-6937-resource.services.ai.azure.com/openai/v1"
     APP_PORT=8731
     ;;
+  gpt5mini)
+    MODEL_NAME="gpt-5.4-mini-1"
+    AZURE_BASE_URL="https://ivanhor2003-6937-resource.services.ai.azure.com/openai/v1"
+    APP_PORT=8733
+    ;;
   *)
-    echo "Unknown ISOLATION3_MODEL='${ISOLATION3_MODEL}' (expected deepseek or grok)" >&2
+    echo "Unknown ISOLATION3_MODEL='${ISOLATION3_MODEL}' (expected deepseek, grok or gpt5mini)" >&2
     exit 1
     ;;
 esac

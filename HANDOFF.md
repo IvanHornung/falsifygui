@@ -1,0 +1,194 @@
+# falsifygui — session handoff
+
+**Written 2026-08-21, overnight.** Read this first if you are resuming cold.
+Deadline: **Evaluation of Interactive Agents @ NeurIPS 2026, Aug 29 AoE**,
+4-page short, non-archival.
+
+---
+
+## 1. What the paper is now about (this changed twice — read it)
+
+**Not falsification prompting.** Drop that framing entirely. Two 2026 papers
+already occupy it (FalsifyBench arXiv:2606.04751; *Failing to Falsify*
+arXiv:2604.02485), and the repo name is now a liability rather than a pitch.
+
+**The finding.** Exception-task solve rate, pooled over conditions and models:
+
+| environment | rule | opacity 0 | opacity 9 |
+|---|---|---|---|
+| form_rules | org must NOT have phone | 100% | 0% |
+| vehicle_form | new vehicle has no plate yet | 100% | 0% |
+| billing_form | digital download needs no shipping | 100% | **82%** |
+
+At opacity 0 the error text names the field, the condition and the fix, and
+everything recovers. At opacity 9 the entire error text is the word `Error.`
+and carries zero bits — yet billing still recovers 82% of the time. That
+recovery cannot come from feedback. Something else supplies the rule.
+
+**The claim to make** (methodology, not empirical — see §5): *a feedback-quality
+ablation is not comparable across tasks, because the measured slope is set by
+how recoverable the rule is without feedback, not by the agent's ability to
+learn from interaction.* The graded opacity ladder is the instrument; the
+three-environment divergence is the demonstration.
+
+**Do not write "substitutable."** You have corners of a 2x2, not a trade-off
+surface. Say the feedback→recovery slope is *modulated by* the rule.
+
+---
+
+## 2. What is CONFIRMED vs OPEN
+
+### Confirmed
+- **The divergence itself** (table above). 600+ episodes, 0 harness errors.
+- **The within-environment control works.** `billing_form` counterfactual —
+  identical form, fields, instructions and prefilled values, with only the
+  rule's semantic direction flipped ("physical delivery must have NO shipping
+  address") — went **100% → 0%** at opacity 9 on grok, n=1 deterministic.
+  Full arm running; see §3. This is the answer to the "your environments are
+  confounded" objection, which the novelty review called fatal-if-unanswered.
+- **The classifier's per-environment failures**, now fixed and regression-tested.
+
+### Open / at risk
+- **"Rule plausibility" as the explanation is REFUTED as stated.** The blind
+  rating (n=20/rule, controls anchored at 7.00/1.00, scale discriminates) gave
+  vehicle **5.95** > billing **4.60** > form_rules **1.35**. The two
+  environments the account most needs to separate come back *backwards*:
+  vehicle is rated MORE plausible and solves 0%, billing less plausible and
+  solves 82%. Do not report plausibility as the mechanism.
+- **Working replacement hypothesis: generation, not recognition.** Rating asks
+  "is this rule natural once stated?" The agent must *propose* it unprompted.
+  `scripts/measure_hypothesis_generation.py` measures the latter directly —
+  shows a model the form and the bare `Error.`, asks for ranked candidate
+  causes, blind-grades whether the correct rule appears and at what rank.
+  Smoke test (n=2) went billing 2/2, vehicle 0/2, form_rules 0/2 — the right
+  direction. **The n=25 run was in flight when this was written; results at
+  `outputs/hypothesis_generation/generation.json`.** If generation rate orders
+  billing > vehicle > form_rules, it explains what plausibility could not. If
+  it does not, the semantic account has failed two independent tests and
+  should be dropped, not patched a third time.
+- **Zero-shot control is ambiguous so far.** Smoke test: grok failed billing
+  cold (no curriculum) at opacity 9 despite solving it 100% with the
+  curriculum. If that holds, priors *alone* do not account for the 82% and the
+  curriculum is doing more work than the account credits. n=1.
+- **form_rules may be a floor artifact.** It executed 0/40 exception episodes
+  in every condition and model. A floor is as uninformative as billing's
+  ceiling.
+
+---
+
+## 3. What is running (all detached; they do not need a live session)
+
+All sweeps are `nohup`'d, write straight to disk, retry on 429 with backoff,
+and **skip any cell that already has `run_manifest.json`** — so an interrupted
+run resumes without re-paying. As of writing: 7 alive, 71 retries absorbed,
+**0 tracebacks**.
+
+| output dir | what | note |
+|---|---|---|
+| `outputs/isolation2_billing_opacity_sweep/{deepseek,grok}` | billing opacity 4/5/6 fill-in | takes n=10→40 per cell |
+| `outputs/isolation3_form_rules_opacity_sweep/{deepseek,grok}` | form_rules opacity 4/5/6 fill-in | same |
+| `outputs/zeroshot_control/{deepseek,grok}` | exception tasks, no curriculum | tests the priors channel |
+| `outputs/counterfactual_billing/{deepseek,grok}` | flipped-rule arm | the within-env control |
+| `outputs/gpt5mini_chained.log` | **queued**, starts when the above finish | 3 envs x opacity {0,9} on `gpt-5.4-mini-1` |
+
+The fill-in matters because tonight's first nulls were run at n=10/arm, which
+has **10% power** to detect the effect size in question (simulated). n=40 gives
+64%. Four nulls at 10% power are not evidence of absence.
+
+Check progress:
+```bash
+for f in outputs/*/*/sweep.log; do printf "%-56s %s\n" "$f" "$(grep -c 'Run complete' $f)"; done
+```
+
+---
+
+## 4. Bugs found and fixed tonight (all committed, all tested)
+
+1. **Rate-limit death** — an unhandled 429 propagated out of the agent loop and
+   killed the whole CLI invocation, losing every remaining task in that run.
+   A billing sweep died at run 2/20 this way. Fast-resolving environments issue
+   requests fastest and are most exposed, so the unattended sweeps least likely
+   to be watched were the ones most likely to need it. Fixed with capped
+   exponential backoff honouring `Retry-After`. **71 retries absorbed since.**
+2. **Stale-log contamination** — sweep idempotency keys on `run_manifest.json`,
+   written last, while the JSONL writers are append-mode. A run killed partway
+   left logs but no manifest, was therefore not skipped on resume, and the
+   retry appended onto the dead run's episodes. Found one cell with 8 episodes
+   for a 5-task curriculum. Repaired; guard truncates only manifest-less dirs.
+3. **Classifier: three per-environment failures.** The vehicle_form validation
+   did not transfer. billing recall 0.785 (missing "not expected" phrasing, and
+   `_CONDITIONAL`'s only condition noun was form_rules' "account type", so every
+   conditional statement elsewhere fell through). form_rules precision 0.773
+   with **all 17** false positives being reformat-read-as-emptying — and that
+   error rate differed by condition (0.30 standard vs 0.13 falsification),
+   sitting on the exact axis the metric compares. Also fixed a pre-existing
+   ordering bug where "always required for every account type" matched
+   `_CONDITIONAL` before `_ALWAYS`, scoring the naive overgeneralized rule as
+   the correct conditional one.
+   **Not yet re-validated on a fresh seed. Do that before reporting any of
+   these numbers** — the sample that found the bugs is now training data.
+
+**Verdict from the blind validation, per environment:**
+- `vehicle_form` — P=0.740 R=0.937 κ=0.690, bias uniform. Usable.
+- `billing_form` — P=0.973 R=0.785 κ=0.707, bias uniform across condition and
+  model. Usable; levels understate by ~5pp, report as a floor.
+- `form_rules` — P=0.773 R=0.967 κ=0.747 but **bias sits on the comparison
+  axis**. Do not report its per-condition hypothesis numbers. Either
+  re-validate after the fix, or drop form_rules' hypothesis metric.
+
+---
+
+## 5. Framing and venue (from the novelty review)
+
+Assessment: **~60% known-in-a-different-setting, 40% new.** "LLMs lean on
+priors" is established (Liu et al. arXiv:2412.13645 — priors dominate, removing
+demonstrations barely hurts; Wu et al. NAACL 2024 — counterfactual worlds).
+**LLF-Bench (arXiv:2312.06853) is the most dangerous prior work**: it already
+has a configurable feedback-informativeness ladder *and* randomizes away prior
+familiarity as a nuisance. Your difference: you *measure* that factor and
+report its interaction. Cite it early and distinguish explicitly.
+
+Genuinely new, per the review: (a) the graded, zero-anchored feedback ladder as
+an instrument; (b) the **cliff** — a sharp nonlinearity rather than smooth
+decay — which "LLMs use priors" does not predict; (c) the ablation-comparability
+corollary. **Lead with (b) and (c), not with "priors matter."**
+
+Also cite proactively: the Wason **content effect** (Griggs & Cox 1982; Cheng &
+Holyoak 1985) — familiar content rescues conditional-rule reasoning, arbitrary
+content does not. A cogsci-literate reviewer will otherwise say you rediscovered
+it. Claim the quantification, not the phenomenon.
+
+---
+
+## 6. Do this next, in order
+
+1. **Read `outputs/hypothesis_generation/generation.json`.** It decides whether
+   the semantic account survives at all. Everything else is downstream.
+2. **Analyse the counterfactual arm** — if it replicates 100%→0% at n=40, that
+   is the paper's strongest single figure.
+3. **Re-validate the classifier on a fresh seed** (`--env billing_form`,
+   `--env form_rules`, new `--seed`) before quoting any hypothesis number.
+4. **Re-run the opacity-ladder analysis at n=40** now the fill-in is done, and
+   redo the formation comparison with real power.
+5. Decide on form_rules: floor artifact, or keep as the arbitrary anchor.
+
+Useful commands:
+```bash
+.venv/bin/pytest tests/ -q --ignore=tests/test_end_to_end.py    # 115 passing
+.venv/bin/python scripts/build_combined_summary.py --root outputs/<sweep>
+```
+
+---
+
+## 7. Standing cautions
+
+- **Do not `git add -A` while subagents are working** — it swept up an agent's
+  in-progress edit tonight and mis-attributed it across two commits.
+- **Do not tune the classifier on a validation sample.** Fix, then re-validate
+  on a fresh seed.
+- Raw `outputs/` is gitignored by design (`outputs/*/`). Results live on disk
+  only — back them up before any destructive git operation.
+- Two confident claims were made and retracted in one session (a "the effect
+  doesn't replicate" report that was a metric bug, and a plausibility account
+  refuted by its own manipulation check). Check the manipulation check before
+  believing the mechanism.
