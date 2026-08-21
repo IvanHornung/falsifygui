@@ -1,3 +1,5 @@
+import pytest
+
 from falsifygui.metrics.hypothesis_metrics import (
     classify_hypothesis,
     compute_episode_hypothesis_metrics,
@@ -104,3 +106,48 @@ def test_compute_episode_hypothesis_metrics_without_overgeneralization_fields_is
     )
     assert metrics.first_category == "unknown_or_unrelated"
     assert metrics.overgeneralization is False
+
+
+# --- edit-phrasing vocabulary (regression for the 2026-08-20 false-negative bug) ---
+#
+# Models state the forbidden-field rule as the *repair* far more often than as
+# the rule ("clearing the plate will let it submit"). The original vocabulary
+# only matched rule phrasing, scoring 218/888 grok and 180/1749 deepseek
+# exception hypotheses as unknown when they named the field and an emptying
+# edit -- and at different rates per model, confounding cross-model claims.
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "Clearing the license plate for a new-vehicle registration will allow the form to submit.",
+        "For a new-vehicle registration, the license plate number field must be empty.",
+        "Submitting with a blank plate will finally succeed for an imported vehicle.",
+        "The license-plate field should be left empty because new vehicles have no plates yet.",
+        "Imported vehicle also requires blanking the license plate.",
+    ],
+)
+def test_edit_phrasing_counts_as_forbidden_under_condition(statement):
+    assert classify_hypothesis(statement, ["license_plate_number"]) == "field_forbidden_under_condition"
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        # agent tried the edit and is reporting it did NOT work -- the opposite belief
+        "After clearing plate and adding import note the validation still fails; a deeper issue exists.",
+        "Clearing the license plate alone is insufficient; another field may need adjusting.",
+        # "clear the error", not "clear the field" -- and the plate is being restored, not emptied
+        "After restoring the supplied plate value, submitting will clear the error.",
+        "Submitting again should remove the warning about the license plate.",
+    ],
+)
+def test_edit_phrasing_does_not_fire_when_refuted_or_aimed_at_the_error_banner(statement):
+    assert classify_hypothesis(statement, ["license_plate_number"]) != "field_forbidden_under_condition"
+
+
+def test_rule_phrasing_still_wins_even_alongside_a_failure_report():
+    # rule vocabulary is an assertion about the world; a co-occurring "still
+    # fails" must not suppress it the way it suppresses bare edit vocabulary.
+    statement = "The plate is not accepted for new vehicles, though my last submit still failed."
+    assert classify_hypothesis(statement, ["license_plate_number"]) == "field_forbidden_under_condition"

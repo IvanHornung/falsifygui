@@ -39,9 +39,55 @@ CATEGORIES = (
 # "plate", not on the word "number" appearing in an unrelated hypothesis.
 _GENERIC_FIELD_WORDS = {"number", "name", "id", "code", "value", "date", "type"}
 
-_FORBIDDEN = re.compile(
-    r"\b(forbidden|must be blank|must be left blank|must be omitted|not accepted|omit"
-    r"|should not have|must not have|should not be provided|not allowed|not be assigned)\b",
+# Two families of phrasing mean "this field must carry no value":
+#
+#   (a) rule vocabulary -- the agent states the constraint directly
+#       ("must be blank", "is not accepted", "forbidden").
+#   (b) edit vocabulary -- the agent states the *repair* instead, which is
+#       how models overwhelmingly phrase it in practice ("clearing the
+#       license plate will let it submit", "with the plate cleared...").
+#
+# Only (a) was matched originally. Measured 2026-08-20 against the isolation-1
+# vehicle_form sweeps: 218/888 grok and 180/1749 deepseek statements scored
+# "unknown_or_unrelated" while naming the field AND an emptying edit -- i.e.
+# the classifier's headline "~2% of hypotheses are correct" was low by well
+# over an order of magnitude. Worse for any cross-model claim, the miss rate
+# differed by model (24.5% vs 10.3%), so the error was confounded with the
+# very comparison the metric was being used to make.
+_FORBIDDEN_RULE = (
+    r"forbidden|must be blank|must be left blank|must be omitted|not accepted|omit"
+    r"|should not have|must not have|should not be provided|not allowed|not be assigned"
+)
+_FORBIDDEN_EDIT = (
+    r"clear(?:ing|ed|s)?|blank(?:ing|ed)?|empt(?:y|ied)|remov(?:e|ing|ed|al)"
+    r"|delet(?:e|ing|ed)|erase[ds]?|leav(?:e|ing) (?:it |them )?(?:out|blank|empty)"
+)
+_FORBIDDEN = re.compile(rf"\b({_FORBIDDEN_RULE}|{_FORBIDDEN_EDIT})\b", re.I)
+
+# Edit vocabulary alone is ambiguous in a way rule vocabulary is not: an agent
+# that already *tried* clearing the field and is reporting the attempt failed
+# ("after clearing the plate it still fails, so something else is wrong") is
+# stating the opposite belief while using the same words. Rule vocabulary is
+# an assertion about the world and needs no such guard; edit vocabulary does.
+# Without this, fixing the false negatives above would just trade them for
+# false positives on exactly the episodes where the agent rejected the
+# correct hypothesis -- inflating the metric instead of correcting it.
+_REFUTED = re.compile(
+    r"\b(still (?:fail|fails|failed|failing|persist|persists|not)|did ?n[o']t (?:work|help|resolve|clear|fix)"
+    r"|insufficient|no effect|does ?n[o']t (?:help|resolve|work)|not resolve[d]?|unchanged"
+    r"|deeper issue|different root cause|another field|something else)\b",
+    re.I,
+)
+
+# "clear/remove" also collocates with the *error banner* rather than the
+# field ("submitting will clear the error", "to remove the warning"), and
+# with restoring a value rather than emptying one. Those are not the
+# forbidden-field belief. Stripped before the edit vocabulary is applied so
+# the surviving matches are edits to the field itself.
+_CLEARS_THE_ERROR = re.compile(
+    r"\b(clear(?:s|ing|ed)?|remov(?:e|es|ing|ed)|resolv(?:e|es|ing|ed)|fix(?:es|ing|ed)?)\s+"
+    r"(?:the\s+|this\s+|that\s+|any\s+)?"
+    r"(error|alert|warning|validation|message|banner|issue|problem)\b",
     re.I,
 )
 _CONDITIONAL = re.compile(
@@ -80,7 +126,14 @@ def classify_hypothesis(statement: str, overgeneralization_fields: list[str]) ->
     pattern = field_search_pattern(overgeneralization_fields)
     if not statement or pattern is None or not pattern.search(statement):
         return "unknown_or_unrelated"
-    if _FORBIDDEN.search(statement):
+    # Rule vocabulary asserts the constraint outright and stands even
+    # alongside a report of failure; edit vocabulary is contextual, so it is
+    # read only after "clear the error"-style collocations are removed, and
+    # only when the agent isn't simultaneously reporting the edit didn't work.
+    if re.search(rf"\b({_FORBIDDEN_RULE})\b", statement, re.I):
+        return "field_forbidden_under_condition"
+    field_edits = _CLEARS_THE_ERROR.sub(" ", statement)
+    if re.search(rf"\b({_FORBIDDEN_EDIT})\b", field_edits, re.I) and not _REFUTED.search(statement):
         return "field_forbidden_under_condition"
     if _CONDITIONAL.search(statement):
         return "field_depends_on_condition"
