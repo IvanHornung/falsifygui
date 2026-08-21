@@ -37,15 +37,49 @@
 # Idempotent: skips any (condition, opacity, temp, repeat) combo that
 # already has a run_manifest.json, so a prior partial run (e.g. interrupted
 # by a rate limit) isn't re-paid-for.
+#
+# Model swap: set ISOLATION1_MODEL=deepseek (default) or =grok to pick a
+# known profile (model name, Azure base_url, and output dir all move
+# together -- the two models live on different Azure hostnames on this
+# resource, so OPENAI_BASE_URL must switch with MODEL_NAME or requests
+# silently go to the wrong deployment). Each profile's runs land in their
+# own OUT_ROOT so datasets never mix, mirroring how the earlier
+# gemini-3.6-flash n=1 pass was kept in its own directory. Any of
+# ISOLATION1_MODEL_NAME / ISOLATION1_BASE_URL (Azure endpoint, not the app
+# server) / ISOLATION1_OUT_ROOT / ISOLATION1_OPACITY_LEVELS can still be set
+# individually to override a profile default.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 PY=.venv/bin/python
-OUT_ROOT=outputs/isolation1_vehicle_opacity_sweep
+
+case "${ISOLATION1_MODEL:-deepseek}" in
+  deepseek)
+    DEFAULT_MODEL_NAME="DeepSeek-V4-Flash"
+    DEFAULT_AZURE_BASE_URL="https://ivanhor2003-6937-resource.openai.azure.com/openai/v1"
+    DEFAULT_OUT_ROOT="outputs/isolation1_vehicle_opacity_sweep"
+    # 0/3/6/9 already complete for this model; 4/5 is the pending gap-fill.
+    DEFAULT_OPACITY_LEVELS="4 5"
+    ;;
+  grok)
+    DEFAULT_MODEL_NAME="grok-4.3"
+    DEFAULT_AZURE_BASE_URL="https://ivanhor2003-6937-resource.services.ai.azure.com/openai/v1"
+    DEFAULT_OUT_ROOT="outputs/isolation1_vehicle_opacity_sweep_grok"
+    # Fresh model: mirror the full ladder used for the deepseek dataset.
+    DEFAULT_OPACITY_LEVELS="0 3 4 5 6 9"
+    ;;
+  *)
+    echo "Unknown ISOLATION1_MODEL='${ISOLATION1_MODEL}' (expected deepseek or grok)" >&2
+    exit 1
+    ;;
+esac
+
+export OPENAI_BASE_URL="${ISOLATION1_BASE_URL:-$DEFAULT_AZURE_BASE_URL}"
+MODEL_NAME="${ISOLATION1_MODEL_NAME:-$DEFAULT_MODEL_NAME}"
+OUT_ROOT="${ISOLATION1_OUT_ROOT:-$DEFAULT_OUT_ROOT}"
+OPACITY_LEVELS="${ISOLATION1_OPACITY_LEVELS:-$DEFAULT_OPACITY_LEVELS}"
 LOG=$OUT_ROOT/sweep.log
-OPACITY_LEVELS="4 5"
 BASE_URL="http://127.0.0.1:8703"
-MODEL_NAME="${ISOLATION1_MODEL_NAME:-DeepSeek-V4-Flash}"
 
 # repeat_id:temperature pairs -- repeat_0 is the deterministic baseline,
 # repeat_1..4 are the temperature=0.7 replicates.
