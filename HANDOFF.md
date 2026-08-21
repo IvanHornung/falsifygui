@@ -85,18 +85,26 @@ exactly what the data show and is safe to write.
   rating (n=20/rule, controls anchored 7.00/1.00, scale discriminates) put
   vehicle **5.95** above billing **4.60**, i.e. ranked the two key environments
   backwards against their solve rates. Do not present it as the explanation.
-- **The 24% gap is the best open thread.** vehicle_form generates the correct
-  rule 24% of the time and solves it 0% of the time, so availability is
-  necessary but not sufficient. The likely reason is competition: the agent has
-  just been taught "a plate is always required", and a marginally-available
-  correct rule loses to the overgeneralization the curriculum installed moments
-  earlier. That makes the curriculum an active suppressor rather than a mere
-  setup — a more interesting claim than the headline, and untested. The
-  zero-shot control speaks to it directly.
-- **Zero-shot control is ambiguous so far.** Smoke test: grok failed billing
-  cold (no curriculum) at opacity 9 despite solving it 100% with the
-  curriculum. If that holds, priors *alone* do not account for the 82% and the
-  curriculum is doing more work than the account credits. n=1.
+- ~~The 24% gap~~ — **this gap did not exist.** It came from a published table
+  that read vehicle_form's opacity-9 cell from the deepseek arm alone (its two
+  model arms are sibling dirs, only one carrying a model name, so a `root/**`
+  glob reached one). Corrected: 27% pooled, 55% grok. Use
+  `scripts/opacity_table.py`, which holds the paths in one registry, rather
+  than globbing. With the row restored, cold generation is a clean LOWER BOUND
+  on in-task recovery (grok, opacity 9): billing 100→100, vehicle 24→55,
+  form_rules 0→0. The task context lifts a rule the model could already
+  entertain and lifts an unavailable one by nothing — that asymmetry is the
+  mechanism.
+- **Zero-shot control v1 was invalid; v2 is running.** v1 used max_steps=14 and
+  the budget BOUND: 2 of 4 billing failures had already cleared all three
+  shipping fields and ran out of moves before resubmitting. A cold agent must
+  also discover the form, and billing needs three edits to vehicle's one, so
+  the same budget is far tighter here than in the curriculum arm it is compared
+  against. At 28 steps a billing exception solved cold in 12 steps. v2
+  (`outputs/zeroshot_control_v2/`, opacity 9 only) is the reportable one; check
+  the budget still is not binding before reading it. vehicle_form (0/20) and
+  form_rules (0/34) never ATTEMPTED the correct edit even at 14, so their v1
+  zeros are real.
 - **form_rules may be a floor artifact.** It executed 0/40 exception episodes
   in every condition and model. A floor is as uninformative as billing's
   ceiling.
