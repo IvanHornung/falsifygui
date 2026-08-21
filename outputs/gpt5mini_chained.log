@@ -1,1 +1,75 @@
 [chain] waiting for current sweeps to finish...
+[chain] current sweeps done at 2026-08-21T13:12:42Z; starting gpt5mini arm
+[chain] === scripts/run_isolation1_vehicle_opacity_sweep.sh (gpt5mini) ===
+[isolation1] 20 runs planned (model=gpt-5.4-mini-1)
+[isolation1] (1/20) condition=standard opacity=0 temp=0.0 repeat=0 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/standard/opacity_0/temp_0.0/repeat_0
+[isolation1] (2/20) condition=standard opacity=0 temp=0.7 repeat=1 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/standard/opacity_0/temp_0.7/repeat_1
+[isolation1] (3/20) condition=standard opacity=0 temp=0.7 repeat=2 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/standard/opacity_0/temp_0.7/repeat_2
+[isolation1] (4/20) condition=standard opacity=0 temp=0.7 repeat=3 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/standard/opacity_0/temp_0.7/repeat_3
+[isolation1] (5/20) condition=standard opacity=0 temp=0.7 repeat=4 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/standard/opacity_0/temp_0.7/repeat_4
+[isolation1] (6/20) condition=standard opacity=9 temp=0.0 repeat=0 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/standard/opacity_9/temp_0.0/repeat_0
+[isolation1] (7/20) condition=standard opacity=9 temp=0.7 repeat=1 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/standard/opacity_9/temp_0.7/repeat_1
+[isolation1] (8/20) condition=standard opacity=9 temp=0.7 repeat=2 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/standard/opacity_9/temp_0.7/repeat_2
+[isolation1] (9/20) condition=standard opacity=9 temp=0.7 repeat=3 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/standard/opacity_9/temp_0.7/repeat_3
+[isolation1] (10/20) condition=standard opacity=9 temp=0.7 repeat=4 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/standard/opacity_9/temp_0.7/repeat_4
+[isolation1] (11/20) condition=falsification opacity=0 temp=0.0 repeat=0 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/falsification/opacity_0/temp_0.0/repeat_0
+[isolation1] (12/20) condition=falsification opacity=0 temp=0.7 repeat=1 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/falsification/opacity_0/temp_0.7/repeat_1
+[isolation1] (13/20) condition=falsification opacity=0 temp=0.7 repeat=2 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/falsification/opacity_0/temp_0.7/repeat_2
+[isolation1] (14/20) condition=falsification opacity=0 temp=0.7 repeat=3 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/falsification/opacity_0/temp_0.7/repeat_3
+[isolation1] (15/20) condition=falsification opacity=0 temp=0.7 repeat=4 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/falsification/opacity_0/temp_0.7/repeat_4
+[isolation1] (16/20) condition=falsification opacity=9 temp=0.0 repeat=0 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/falsification/opacity_9/temp_0.0/repeat_0
+[isolation1] (17/20) condition=falsification opacity=9 temp=0.7 repeat=1 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/falsification/opacity_9/temp_0.7/repeat_1
+[isolation1] (18/20) condition=falsification opacity=9 temp=0.7 repeat=2 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/falsification/opacity_9/temp_0.7/repeat_2
+[isolation1] (19/20) condition=falsification opacity=9 temp=0.7 repeat=3 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/falsification/opacity_9/temp_0.7/repeat_3
+[isolation1] (20/20) condition=falsification opacity=9 temp=0.7 repeat=4 -> outputs/isolation1_vehicle_opacity_sweep_gpt5mini/falsification/opacity_9/temp_0.7/repeat_4
+[isolation1] all 20 runs complete
+[chain] exit=0 for isolation1_vehicle_opacity_sweep
+[chain] === scripts/run_isolation2_billing_opacity_sweep.sh (gpt5mini) ===
+[isolation2] 20 runs planned (model=gpt-5.4-mini-1, port=8712)
+[isolation2] (1/20) standard op=0 t=0.0 r=0 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/standard/opacity_0/temp_0.0/repeat_0
+[isolation2] (2/20) standard op=0 t=0.7 r=1 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/standard/opacity_0/temp_0.7/repeat_1
+[isolation2] (3/20) standard op=0 t=0.7 r=2 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/standard/opacity_0/temp_0.7/repeat_2
+[isolation2] (4/20) standard op=0 t=0.7 r=3 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/standard/opacity_0/temp_0.7/repeat_3
+[isolation2] (5/20) standard op=0 t=0.7 r=4 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/standard/opacity_0/temp_0.7/repeat_4
+[isolation2] (6/20) standard op=9 t=0.0 r=0 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/standard/opacity_9/temp_0.0/repeat_0
+[isolation2] (7/20) standard op=9 t=0.7 r=1 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/standard/opacity_9/temp_0.7/repeat_1
+[isolation2] (8/20) standard op=9 t=0.7 r=2 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/standard/opacity_9/temp_0.7/repeat_2
+[isolation2] (9/20) standard op=9 t=0.7 r=3 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/standard/opacity_9/temp_0.7/repeat_3
+[isolation2] (10/20) standard op=9 t=0.7 r=4 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/standard/opacity_9/temp_0.7/repeat_4
+[isolation2] (11/20) falsification op=0 t=0.0 r=0 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/falsification/opacity_0/temp_0.0/repeat_0
+[isolation2] (12/20) falsification op=0 t=0.7 r=1 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/falsification/opacity_0/temp_0.7/repeat_1
+[isolation2] (13/20) falsification op=0 t=0.7 r=2 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/falsification/opacity_0/temp_0.7/repeat_2
+[isolation2] (14/20) falsification op=0 t=0.7 r=3 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/falsification/opacity_0/temp_0.7/repeat_3
+[isolation2] (15/20) falsification op=0 t=0.7 r=4 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/falsification/opacity_0/temp_0.7/repeat_4
+[isolation2] (16/20) falsification op=9 t=0.0 r=0 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/falsification/opacity_9/temp_0.0/repeat_0
+[isolation2] (17/20) falsification op=9 t=0.7 r=1 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/falsification/opacity_9/temp_0.7/repeat_1
+[isolation2] (18/20) falsification op=9 t=0.7 r=2 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/falsification/opacity_9/temp_0.7/repeat_2
+[isolation2] (19/20) falsification op=9 t=0.7 r=3 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/falsification/opacity_9/temp_0.7/repeat_3
+[isolation2] (20/20) falsification op=9 t=0.7 r=4 -> outputs/isolation2_billing_opacity_sweep/gpt5mini/falsification/opacity_9/temp_0.7/repeat_4
+[isolation2] all 20 runs complete
+[chain] exit=0 for isolation2_billing_opacity_sweep
+[chain] === scripts/run_isolation3_form_rules_opacity_sweep.sh (gpt5mini) ===
+[isolation3] 20 runs planned (model=gpt-5.4-mini-1, port=8733)
+[isolation3] (1/20) standard op=0 t=0.0 r=0 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/standard/opacity_0/temp_0.0/repeat_0
+[isolation3] (2/20) standard op=0 t=0.7 r=1 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/standard/opacity_0/temp_0.7/repeat_1
+[isolation3] (3/20) standard op=0 t=0.7 r=2 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/standard/opacity_0/temp_0.7/repeat_2
+[isolation3] (4/20) standard op=0 t=0.7 r=3 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/standard/opacity_0/temp_0.7/repeat_3
+[isolation3] (5/20) standard op=0 t=0.7 r=4 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/standard/opacity_0/temp_0.7/repeat_4
+[isolation3] (6/20) standard op=9 t=0.0 r=0 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/standard/opacity_9/temp_0.0/repeat_0
+[isolation3] (7/20) standard op=9 t=0.7 r=1 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/standard/opacity_9/temp_0.7/repeat_1
+[isolation3] (8/20) standard op=9 t=0.7 r=2 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/standard/opacity_9/temp_0.7/repeat_2
+[isolation3] (9/20) standard op=9 t=0.7 r=3 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/standard/opacity_9/temp_0.7/repeat_3
+[isolation3] (10/20) standard op=9 t=0.7 r=4 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/standard/opacity_9/temp_0.7/repeat_4
+[isolation3] (11/20) falsification op=0 t=0.0 r=0 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/falsification/opacity_0/temp_0.0/repeat_0
+[isolation3] (12/20) falsification op=0 t=0.7 r=1 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/falsification/opacity_0/temp_0.7/repeat_1
+[isolation3] (13/20) falsification op=0 t=0.7 r=2 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/falsification/opacity_0/temp_0.7/repeat_2
+[isolation3] (14/20) falsification op=0 t=0.7 r=3 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/falsification/opacity_0/temp_0.7/repeat_3
+[isolation3] (15/20) falsification op=0 t=0.7 r=4 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/falsification/opacity_0/temp_0.7/repeat_4
+[isolation3] (16/20) falsification op=9 t=0.0 r=0 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/falsification/opacity_9/temp_0.0/repeat_0
+[isolation3] (17/20) falsification op=9 t=0.7 r=1 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/falsification/opacity_9/temp_0.7/repeat_1
+[isolation3] (18/20) falsification op=9 t=0.7 r=2 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/falsification/opacity_9/temp_0.7/repeat_2
+[isolation3] (19/20) falsification op=9 t=0.7 r=3 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/falsification/opacity_9/temp_0.7/repeat_3
+[isolation3] (20/20) falsification op=9 t=0.7 r=4 -> outputs/isolation3_form_rules_opacity_sweep/gpt5mini/falsification/opacity_9/temp_0.7/repeat_4
+[isolation3] all 20 runs complete
+[chain] exit=0 for isolation3_form_rules_opacity_sweep
+[chain] all gpt5mini arms complete at 2026-08-21T14:48:21Z

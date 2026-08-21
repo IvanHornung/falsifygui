@@ -70,6 +70,26 @@ ENVIRONMENTS = {
             ("Payment method", "credit_card"),
         ],
     },
+    # Rule B of the rule-count manipulation, probed in isolation: the shipping
+    # fields are ALREADY blank here, so rule A is satisfied and the only thing
+    # left to find is the notes rule. Probing the two-rule form as a whole
+    # would not separate them -- a model proposing "clear the shipping fields"
+    # would score a hit without ever considering notes.
+    "billing_notes_rule": {
+        "fields": ["notes"],
+        "field_desc": "the order notes field",
+        "case_noun": "order",
+        "task": "Place an order for digital download using the information below.",
+        "form": [
+            ("Full name", "Ravi Chandrasekaran"),
+            ("Email address", "ravi.chandra@example.test"),
+            ("Shipping address", ""),
+            ("Shipping city", ""),
+            ("Shipping postal code", ""),
+            ("Payment method", "credit_card"),
+            ("Order notes", "Leave with the building concierge if nobody answers."),
+        ],
+    },
     "vehicle_form": {
         "fields": ["license_plate_number"],
         "field_desc": "the license plate number field",

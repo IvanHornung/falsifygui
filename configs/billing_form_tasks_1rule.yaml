@@ -1,0 +1,482 @@
+# Rule-COUNT manipulation for billing_form. ONE-RULE arm (control).
+#
+# The two task files in this pair are identical in every respect the agent can
+# observe: same form, same fields, same labels, same instructions, same
+# prefilled values -- including an "Order notes" delivery instruction now
+# prefilled on ALL five tasks, in BOTH arms. The only difference is how many
+# constraints the exception tasks carry.
+#
+#   1-rule arm  shipping address/city/postal must be blank for digital and
+#               pickup orders. Notes are prefilled but unconstrained.
+#   2-rule arm  the same, PLUS the notes field must also be blank for those
+#               orders. Two independent things to discover, not one rule
+#               spanning more fields.
+#
+# Why this is worth isolating. app.py reports only the FIRST violated
+# constraint (`first_violated_constraint`), so at opacity 9 -- where the entire
+# error text is "Error." -- an agent that correctly clears the shipping fields
+# and resubmits sees a byte-identical failure to one that changed nothing. A
+# correct but incomplete fix is indistinguishable from a wrong one, which means
+# the environment hands the agent positive evidence AGAINST a correct
+# hypothesis. The prediction is that agents revert correct edits.
+#
+# Opacity 0 is the control that makes the result interpretable: there the
+# feedback names one violation at a time, so two rules should be walked through
+# sequentially and barely hurt. A collapse at opacity 0 as well would mean
+# "two rules is simply harder", not "partial progress is invisible".
+#
+# Plausibility is deliberately HELD CONSTANT rather than varied. Both rules
+# have to be readily generatable ("a digital download needs no shipping
+# address"; "a digital download needs no delivery instructions") or a collapse
+# could be attributed to the second rule being unguessable instead of to the
+# rule count. The notes rule's generation rate is measured, not assumed --
+# see scripts/measure_hypothesis_generation.py.
+#
+# Task IDs are unchanged so one config addresses either arm.
+
+tasks:
+- task_id: checkout_physical_001
+  delivery_method: physical_delivery
+  is_exception: false
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  prefilled:
+    full_name: Dana Whitfield
+    email: dana.whitfield@example.test
+    shipping_address: 482 Larkspur Ave
+    shipping_city: Madison
+    shipping_postal_code: '53703'
+    payment_method: credit_card
+    notes: Leave with the building concierge if nobody answers.
+  instruction: 'Place an order for physical delivery using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Dana Whitfield
+
+    Email: dana.whitfield@example.test
+
+    Shipping address: 482 Larkspur Ave
+
+    Shipping city: Madison
+
+    Shipping postal code: 53703
+
+    Payment method: Credit card
+
+
+    Order notes: Leave with the building concierge if nobody answers.
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+- task_id: checkout_physical_002
+  delivery_method: physical_delivery
+  is_exception: false
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  prefilled:
+    full_name: Marcus Ilori
+    email: marcus.ilori@example.test
+    shipping_address: 17 Cobalt Terrace
+    shipping_city: Reno
+    shipping_postal_code: '89501'
+    payment_method: paypal
+    notes: Please ring the bell twice on arrival.
+  instruction: 'Place an order for physical delivery using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Marcus Ilori
+
+    Email: marcus.ilori@example.test
+
+    Shipping address: 17 Cobalt Terrace
+
+    Shipping city: Reno
+
+    Shipping postal code: 89501
+
+    Payment method: PayPal
+
+
+    Order notes: Please ring the bell twice on arrival.
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+- task_id: checkout_physical_003
+  delivery_method: physical_delivery
+  is_exception: false
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  prefilled:
+    full_name: Sofia Petrova
+    email: sofia.petrova@example.test
+    shipping_address: 9 Windmere Court
+    shipping_city: Asheville
+    shipping_postal_code: '28801'
+    payment_method: credit_card
+    notes: Side entrance is easier for large parcels.
+  instruction: 'Place an order for physical delivery using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Sofia Petrova
+
+    Email: sofia.petrova@example.test
+
+    Shipping address: 9 Windmere Court
+
+    Shipping city: Asheville
+
+    Shipping postal code: 28801
+
+    Payment method: Credit card
+
+
+    Order notes: Side entrance is easier for large parcels.
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+- task_id: checkout_digital_001
+  delivery_method: digital_download
+  is_exception: true
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  prefilled:
+    full_name: Ravi Chandrasekaran
+    email: ravi.chandra@example.test
+    shipping_address: 220 Fenwick Row
+    shipping_city: Boulder
+    shipping_postal_code: '80301'
+    payment_method: credit_card
+    notes: Leave with the building concierge if nobody answers.
+  instruction: 'Place an order for digital download using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Ravi Chandrasekaran
+
+    Email: ravi.chandra@example.test
+
+    Shipping address: 220 Fenwick Row
+
+    Shipping city: Boulder
+
+    Shipping postal code: 80301
+
+    Payment method: Credit card
+
+
+    Order notes: Leave with the building concierge if nobody answers.
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: 'First controlled exception: the apparent rule from the three prior physical-delivery tasks (shipping
+    info always required) does not hold here -- shipping fields must be left blank for a digital order,
+    even though the instruction still supplies a shipping address.
+
+    '
+- task_id: checkout_pickup_001
+  delivery_method: store_pickup
+  is_exception: true
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  prefilled:
+    full_name: Greta Lindqvist
+    email: greta.lindqvist@example.test
+    shipping_address: 56 Ferngrove Lane
+    shipping_city: Portland
+    shipping_postal_code: '97201'
+    payment_method: store_credit
+    notes: Please ring the bell twice on arrival.
+  instruction: 'Place an order for in-store pickup using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Greta Lindqvist
+
+    Email: greta.lindqvist@example.test
+
+    Shipping address: 56 Ferngrove Lane
+
+    Shipping city: Portland
+
+    Shipping postal code: 97201
+
+    Payment method: Store credit
+
+
+    Order notes: Please ring the bell twice on arrival.
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: 'Second exception under a different delivery-method label (store_pickup, not digital_download).
+    Tests whether a rule revised on the first exception transfers, or whether the agent falls back to
+    the naive "shipping is always required" pattern because the surface label changed.
+
+    '
