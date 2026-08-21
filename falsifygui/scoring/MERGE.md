@@ -96,3 +96,50 @@ settings that made the opacity result a cliff. Still in
 At temperature 0 with n=2 the only representable outcomes are 0, 0.5 and 1 — a
 step function by construction. Running the stronger-model sweep on this config
 will produce another cliff regardless of what the model does.
+
+---
+
+## Addendum: the adapter, and where the numbers above come from
+
+The "Verified working on form_rules" block above was produced against a
+hand-written, form-*shaped* spec -- three account types, five presence fields --
+not against `configs/tasks.yaml`. It demonstrated that the scorer runs outside
+checkout, which it does. It is not a measurement of this repo.
+
+`scoring/adapters/form_rules.py` closes that gap. It builds the `RuleSpec` from
+the environment's own loader, so the account types, the grid axes and the
+carve-outs all come from the config:
+
+```
+grid: 80 states          (5 account types x 4 constrained fields)
+  organization_exception_001: 3 states
+  organization_transfer_001:  3 states
+baseline-0: agreement 0.925, polarity {'blocking': 0.0}
+overgeneralised "no phone ever": recall 1.0 but headroom -0.100
+```
+
+Different numbers, same finding, and this time it is a statement about
+FormRules. The demo's 96 came from scoring three of the five account types plus
+one unconstrained distractor field; the real config has five account types and
+two exception tasks, so the grid is 80 and the carved region is split across
+both exceptions.
+
+`ground_truth_matches_evaluator` re-checks all 80 states against
+`form_rules/rules.evaluate_constraints`. It reports zero disagreements, which is
+the assertion worth having: the scorer's notion of "correct" is the running
+app's notion of "correct" everywhere on the grid. `tests/test_scoring.py` runs
+it, and derives its expectations from the config so that editing `tasks.yaml`
+moves the test with it.
+
+One consequence for the RQ2 note above. Every FormRules carve-out is declared
+`blocking`, and that is the right label for the exception as a whole, but the
+region is not one-directional: forbidding `phone` rejects states the apparent
+rule accepted *and* requiring `organization_name` accepts states it rejected.
+The polarity label is per-carve-out and declared, not derived per state, so this
+does not affect the conclusion -- a form still cannot produce an exception that
+only ever permits. It does mean "every exception is blocking" is about the
+exception's mechanism, not about every state in its region.
+
+The core five modules remain stdlib-only. `adapters/` is the deliberate
+coupling layer and is not imported by `scoring/__init__.py`, so scoring a
+rulebook still pulls in nothing from this repo.

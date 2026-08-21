@@ -87,12 +87,15 @@ def compile_rulebook(book: Any, schema: FieldSchema) -> Callable[[State], bool]:
         for condition in raw_conditions:
             if not isinstance(condition, dict):
                 raise RulebookError(f"rule {index}: each condition must be an object")
-            field = condition.get("field")
+            raw_field = condition.get("field")
             op = str(condition.get("op", "==")).strip()
-            if field not in schema:
+            if raw_field not in schema:
                 raise RulebookError(
-                    f"rule {index}: unknown field {field!r}; allowed {list(schema.names)}"
+                    f"rule {index}: unknown field {raw_field!r}; allowed {list(schema.names)}"
                 )
+            # Membership in the schema guarantees a real field name, so this
+            # narrows to str without changing any accepted input.
+            field = str(raw_field)
             if op not in OPS:
                 raise RulebookError(f"rule {index}: unknown op {op!r}")
             value = condition.get("value")
