@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import openai
 import pytest
 
-from falsifygui.agents.llm_agent import OpenAICompatibleClient
+from falsifygui.agents.llm_agent import _MAX_RETRIES, OpenAICompatibleClient
 
 
 def _rate_limit_error(retry_after: str | None = None):
@@ -55,11 +55,11 @@ def test_honours_retry_after_header_over_local_backoff():
 
 
 def test_gives_up_with_a_clear_error_rather_than_looping_forever():
-    client, inner = _client_with([_rate_limit_error()] * 20)
+    client, inner = _client_with([_rate_limit_error()] * (_MAX_RETRIES + 12))
     with patch("time.sleep"):
-        with pytest.raises(RuntimeError, match="failed after 8 attempts"):
+        with pytest.raises(RuntimeError, match=f"failed after {_MAX_RETRIES} attempts"):
             client.complete([{"role": "user", "content": "hi"}])
-    assert inner.chat.completions.create.call_count == 8
+    assert inner.chat.completions.create.call_count == _MAX_RETRIES
 
 
 def test_does_not_retry_errors_that_will_not_fix_themselves():

@@ -20,9 +20,17 @@ from .base import AgentAction, AgentDecision, AgentEpisodeReport, HypothesisReco
 from .prompts import get_system_prompt
 
 # Long enough to ride out a sustained provider rate limit during an unattended
-# overnight sweep (~8.5 min of cumulative backoff at the capped delay), rather
-# than the SDK default of a couple of quick retries.
-_MAX_RETRIES = 8
+# overnight sweep, rather than the SDK default of a couple of quick retries.
+#
+# Raised from 8 to 12 on 2026-08-21 after a run still died at 8. The cause was
+# concurrency, not a transient spike: five sweeps were sharing one deployment,
+# so the limit was continuous rather than momentary and ~6.6 min of cumulative
+# backoff was not enough to outlast it. 12 attempts gives ~17 min. Note that
+# retrying is the wrong lever past a point -- the real fix is fewer concurrent
+# consumers of one deployment, since total throughput is capped by the
+# deployment and extra processes only queue. This buys robustness for the
+# unattended case; it does not make over-subscription free.
+_MAX_RETRIES = 12
 _RETRY_BASE_DELAY_S = 5.0
 _RETRY_MAX_DELAY_S = 120.0
 
