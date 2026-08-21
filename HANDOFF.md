@@ -39,23 +39,47 @@ surface. Say the feedback→recovery slope is *modulated by* the rule.
 ## 2. What is CONFIRMED vs OPEN
 
 ### Confirmed
-- **The divergence itself** (table above). 600+ episodes, 0 harness errors.
-- **The within-environment control works.** `billing_form` counterfactual —
-  identical form, fields, instructions and prefilled values, with only the
-  rule's semantic direction flipped ("physical delivery must have NO shipping
-  address") — went **100% → 0%** at opacity 9 on grok, n=1 deterministic.
-  Full arm running; see §3. This is the answer to the "your environments are
-  confounded" objection, which the novelty review called fatal-if-unanswered.
+- **THE HEADLINE FIGURE — the minimal pair, full n, complete crossed interaction.**
+  `billing_form` on grok-4.3, identical form/fields/labels/instructions/prefilled
+  values, with only the rule's semantic direction flipped:
+
+  | arm | opacity 0 (explicit) | opacity 9 (zero info) |
+  |---|---|---|
+  | original — digital download → no shipping | 20/20 (100%) | **20/20 (100%)** |
+  | counterfactual — physical delivery → no shipping | 20/20 (100%) | **0/20 (0%)** |
+
+  `p = 1.00` at opacity 0; `p = 1.45e-11` at opacity 9. When feedback carries
+  the rule, semantics are irrelevant. When it carries nothing, semantics are
+  everything. This is an OR gate: recovery happens if the feedback supplies the
+  rule OR the agent can generate it, and fails only when both are absent.
+  It is simultaneously the answer to the confound objection (nothing varies but
+  the rule) and the cleanest statement of the finding. **Lead with this.**
+  deepseek arm still running — replication on a second model pending.
+
+- **Generation rate is the mechanism; rated plausibility is not.** n=25/env, blind:
+
+  | env | rated plausibility | generation rate | zero-fact solve |
+  |---|---|---|---|
+  | billing_form | 4.60 | 25/25 (100%) | 82% |
+  | vehicle_form | **5.95 (highest)** | 6/25 (24%) | 0% |
+  | form_rules | 1.35 | 0/25 (0%) | 0% |
+
+  Generation reproduces the solve ordering (p=1.2e-08 billing vs vehicle;
+  p=0.022 vehicle vs form_rules); plausibility inverts the top two. Grader
+  verified against its misses, not just its hits.
+
+- **The divergence itself** (table above). 1000+ episodes, 0 harness errors.
 - **The classifier's per-environment failures**, now fixed and regression-tested.
 
 ### Open / at risk
-- **"Rule plausibility" as the explanation is REFUTED as stated.** The blind
+- **"Rule plausibility" as the explanation is REFUTED — superseded by generation rate, see Confirmed.** Kept here because the refutation is worth reporting in the paper as a negative control.
+- (original note)  The blind
   rating (n=20/rule, controls anchored at 7.00/1.00, scale discriminates) gave
   vehicle **5.95** > billing **4.60** > form_rules **1.35**. The two
   environments the account most needs to separate come back *backwards*:
   vehicle is rated MORE plausible and solves 0%, billing less plausible and
   solves 82%. Do not report plausibility as the mechanism.
-- **Working replacement hypothesis: generation, not recognition.** Rating asks
+- ~~Working replacement hypothesis: generation~~ — **now confirmed, see above.** Original note: rating asks
   "is this rule natural once stated?" The agent must *propose* it unprompted.
   `scripts/measure_hypothesis_generation.py` measures the latter directly —
   shows a model the form and the bare `Error.`, asks for ranked candidate
