@@ -1,0 +1,57 @@
+experiment_name: isolation3_form_rules_falsification
+condition: falsification
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: form_rules
+  base_url: http://127.0.0.1:8730 # overridden per run
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+# Isolation-3: form_rules, the high-arbitrariness end of the rule-plausibility
+# axis. Isolation-1 (vehicle_form) and isolation-2 (billing_form) both use
+# rules a person would call reasonable: a brand-new vehicle has no plate yet;
+# a digital download needs no shipping address. form_rules' exception -- an
+# organization account must NOT supply a phone number -- has no such
+# real-world backing, which is exactly why it is worth running.
+#
+# The prediction this tests: if hypothesis FORMATION is what falsification
+# prompting moves, then the size of that effect should scale with how hard
+# the rule is to guess from semantics alone. billing_form's rule is nearly
+# self-evident from the label "digital download" (its opacity-9 smoke test
+# solved both exception tasks immediately), so formation should sit at
+# ceiling and the effect should vanish for lack of headroom. form_rules
+# should sit at the other extreme: no semantic cue points at "organizations
+# don't get phone numbers," so formation has the most room to move and the
+# falsification effect should be largest here if it is real.
+#
+# Held fixed exactly as in isolation-1/2 so all three are directly
+# comparable: memory_mode persistent, full 5-task curriculum (3 normal then
+# 2 exception under different surface labels), 5 replicates as the unit of
+# independence, opacity {0,9} as control and cleanest zero-fact point.
+tasks:
+  order_mode: fixed
+  order:
+    - individual_001
+    - contractor_001
+    - student_001
+    - organization_exception_001
+    - organization_transfer_001
+
+agent:
+  type: llm
+  model_name: gemini-3.6-flash # overridden per run via --set agent.model_name=...
+  max_steps: 14
+  temperature: 0.0 # overridden per run via --set agent.temperature=N
+
+logging:
+  output_dir: outputs/isolation3_form_rules_opacity_sweep/falsification # overridden per run
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true

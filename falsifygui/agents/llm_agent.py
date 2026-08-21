@@ -13,10 +13,33 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from typing import Protocol
 
 from .base import AgentAction, AgentDecision, AgentEpisodeReport, HypothesisRecord, Observation, TaskSpec
 from .prompts import get_system_prompt
+
+# Long enough to ride out a sustained provider rate limit during an unattended
+# overnight sweep (~8.5 min of cumulative backoff at the capped delay), rather
+# than the SDK default of a couple of quick retries.
+_MAX_RETRIES = 8
+_RETRY_BASE_DELAY_S = 5.0
+_RETRY_MAX_DELAY_S = 120.0
+
+
+def _retry_after_seconds(exc: Exception) -> float | None:
+    """Reads a Retry-After header off an SDK error, if present and numeric."""
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None)
+    if not headers:
+        return None
+    raw = headers.get("retry-after") or headers.get("Retry-After")
+    try:
+        # cap it: a provider occasionally returns a very long window, and a
+        # sweep that sleeps 20 minutes on one call is worse than failing it.
+        return min(float(raw), _RETRY_MAX_DELAY_S) if raw else None
+    except (TypeError, ValueError):
+        return None
 
 # Keep the transcript bounded (see README "Known limitations"), but never
 # truncate a single task's transcript mid-episode: must stay >= 2 * max_steps + 2
@@ -96,13 +119,46 @@ class OpenAICompatibleClient:
         # stays provider-agnostic; that's looser than openai's precise
         # per-role TypedDicts, hence the ignore rather than tying this
         # protocol to one SDK's types.
-        response = self._client.chat.completions.create(
-            model=self.model_name,
-            messages=messages,  # type: ignore[call-overload]
-            response_format={"type": "json_object"},
-            temperature=self.temperature,
-        )
-        return response.choices[0].message.content or "{}"
+        #
+        # Retry on 429 is not optional for the sweep scripts: a provider rate
+        # limit is transient, but an unhandled one propagates out of the agent
+        # loop and kills the whole CLI invocation -- losing every remaining
+        # task in that run, not just the one step. Observed 2026-08-20: an
+        # isolation-2 billing_form sweep died at run 2/20 this way. The
+        # environments whose tasks resolve in few steps are the ones most
+        # exposed, since they issue requests far faster than a slow
+        # 14-step-per-episode run does, so the sweeps least likely to be
+        # watched are the ones most likely to need this.
+        import openai
+
+        delay = _RETRY_BASE_DELAY_S
+        last_exc: Exception | None = None
+        for attempt in range(_MAX_RETRIES):
+            try:
+                response = self._client.chat.completions.create(
+                    model=self.model_name,
+                    messages=messages,  # type: ignore[call-overload]
+                    response_format={"type": "json_object"},
+                    temperature=self.temperature,
+                )
+                return response.choices[0].message.content or "{}"
+            except (openai.RateLimitError, openai.APITimeoutError, openai.APIConnectionError) as exc:
+                last_exc = exc
+                if attempt == _MAX_RETRIES - 1:
+                    break
+                # Honour Retry-After when the provider sends one; it knows the
+                # actual window better than any local backoff schedule does.
+                wait = _retry_after_seconds(exc) or delay
+                print(
+                    f"[llm] {type(exc).__name__}, retrying in {wait:.0f}s "
+                    f"(attempt {attempt + 1}/{_MAX_RETRIES})",
+                    flush=True,
+                )
+                time.sleep(wait)
+                delay = min(delay * 2, _RETRY_MAX_DELAY_S)
+        raise RuntimeError(
+            f"LLM request failed after {_MAX_RETRIES} attempts: {last_exc}"
+        ) from last_exc
 
 
 _DECISION_SCHEMA_HINT = """\

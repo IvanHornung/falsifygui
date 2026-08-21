@@ -1,0 +1,60 @@
+experiment_name: isolation2_billing_form_standard
+condition: standard
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: billing_form
+  base_url: http://127.0.0.1:8710 # overridden per run
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+# Isolation-2: the cross-environment replication of isolation-1's result.
+# Isolation-1 established, on vehicle_form only, that recovery splits into
+# hypothesis FORMATION and EXECUTION, that falsification prompting moves
+# formation but not execution, and that the effect vanishes on a model whose
+# formation is already at ceiling. Every one of those claims currently rests
+# on a single hand-authored rule, which is the finding's main validity
+# threat -- this config exists to test whether they survive a different rule
+# family.
+#
+# billing_form is the right second environment rather than form_rules: it
+# already shares the graded-opacity ladder and the 3-normal/2-exception
+# curriculum shape, and its exception (physical-shipping fields must be
+# blank for digital and pickup orders) is a genuinely different constraint
+# from vehicle_form's single-field plate rule -- it spans THREE fields
+# (shipping_address/city/postal_code), so it also tests whether the
+# formation metric behaves when the overgeneralized rule isn't about one
+# field. Both exception tasks again sit under different surface labels
+# (digital vs pickup), preserving the hypothesis-transfer-under-relabeling
+# test.
+#
+# Held fixed exactly as in isolation-1 so the two are directly comparable:
+# memory_mode persistent (fresh would delete the phenomenon -- the agent
+# would never see the normal tasks it overgeneralizes from), full 5-task
+# curriculum, 5 replicates as the unit of independence.
+tasks:
+  order_mode: fixed
+  order:
+    - checkout_physical_001
+    - checkout_physical_002
+    - checkout_physical_003
+    - checkout_digital_001
+    - checkout_pickup_001
+
+agent:
+  type: llm
+  model_name: gemini-3.6-flash # overridden per run via --set agent.model_name=...
+  max_steps: 14
+  temperature: 0.0 # overridden per run via --set agent.temperature=N
+
+logging:
+  output_dir: outputs/isolation2_billing_opacity_sweep/standard # overridden per run
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true
