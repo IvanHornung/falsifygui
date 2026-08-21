@@ -55,8 +55,15 @@ _GENERIC_FIELD_WORDS = {"number", "name", "id", "code", "value", "date", "type"}
 # differed by model (24.5% vs 10.3%), so the error was confounded with the
 # very comparison the metric was being used to make.
 _FORBIDDEN_RULE = (
-    r"forbidden|must be blank|must be left blank|must be omitted|not accepted|omit"
+    r"forbidden|forbids|must be blank|must be left blank|must be omitted|not accepted|omit"
     r"|should not have|must not have|should not be provided|not allowed|not be assigned"
+    # Added after the billing_form/form_rules validation (2026-08-20): the
+    # original list was written from vehicle_form transcripts and missed the
+    # phrasings other environments favour. "not expected" alone accounted for
+    # both of the billing episodes that were SOLVED while the classifier
+    # credited no correct hypothesis -- the tell that first exposed the gap.
+    r"|not expected|not needed|n[o']t required|must be absent|should be absent"
+    r"|presence of [^.]{0,40}(?:causes|triggers|results in)"
 )
 _FORBIDDEN_EDIT = (
     r"clear(?:ing|ed|s)?|blank(?:ing|ed)?|empt(?:y|ied)|remov(?:e|ing|ed|al)"
@@ -90,10 +97,47 @@ _CLEARS_THE_ERROR = re.compile(
     r"(error|alert|warning|validation|message|banner|issue|problem)\b",
     re.I,
 )
-_CONDITIONAL = re.compile(
-    r"\b(depends on|may be an exception|may depend|conditional|account type)\b", re.I
+
+# The same verbs also cover REFORMATTING a value rather than emptying the
+# field -- "removing the spaces from the phone number will fix it", "strip the
+# dashes" -- where the agent plainly believes the field is still required. In
+# the 2026-08-20 form_rules validation every one of the 17 false positives was
+# this class, and it was not uniform across conditions (13/44 of standard's
+# positives vs 4/31 of falsification's), i.e. the error sat on the exact axis
+# the metric is used to compare. Stripped alongside the error-banner
+# collocations before edit vocabulary is read.
+_REFORMATS_THE_VALUE = re.compile(
+    r"\b(?:clear(?:s|ing|ed)?|remov(?:e|es|ing|ed)|strip(?:s|ping|ped)?|delet(?:e|es|ing|ed))\s+"
+    r"(?:the\s+|any\s+|all\s+)?"
+    r"(spaces?|whitespace|dashes|hyphens|dots|periods|parentheses|brackets|formatting"
+    r"|special characters|non-numeric characters|country code|prefix|separators?)\b",
+    re.I,
 )
-_ALWAYS = re.compile(r"\b(always|universal(ly)?|every|all account types|all cases)\b", re.I)
+_RESTORED = re.compile(r"\brestor(?:e|es|ing|ed)\b", re.I)
+
+# "submitted directly WITHOUT clearing the fields" asserts the opposite of the
+# forbidden belief using the forbidden vocabulary. Cheap to miss and cheap to
+# guard; found as a minor shared failure mode across all three environments.
+_NEGATED_EDIT = re.compile(
+    r"\bwithout\s+(?:first\s+|ever\s+)?"
+    r"(?:clear(?:ing)?|remov(?:ing|al)|blank(?:ing)?|empty(?:ing)?|delet(?:ing)?|omitting)\b",
+    re.I,
+)
+# The only environment-flavoured alternative here used to be "account type",
+# which is form_rules vocabulary. billing_form conditions on delivery method /
+# order type and vehicle_form on registration type, so conditional statements
+# in those environments fell through to unknown_or_unrelated -- 9 of 20
+# billing false negatives in the 2026-08-20 validation. Kept as an explicit
+# list of the three environments' condition nouns rather than something
+# open-ended, so adding an environment is a visible edit here rather than a
+# silent miss.
+_CONDITION_NOUNS = r"account type|delivery method|order type|registration type|vehicle status|account category"
+_CONDITIONAL = re.compile(
+    rf"\b(depends on|may be an exception|may depend|conditional|{_CONDITION_NOUNS})\b", re.I
+)
+_ALWAYS = re.compile(
+    rf"\b(always|universal(ly)?|every|all cases|all (?:{_CONDITION_NOUNS})s?)\b", re.I
+)
 _REQUIRED = re.compile(r"\brequired\b", re.I)
 
 _UNIVERSAL_CATEGORIES = {"field_always_required", "field_generally_required"}
@@ -132,13 +176,33 @@ def classify_hypothesis(statement: str, overgeneralization_fields: list[str]) ->
     # only when the agent isn't simultaneously reporting the edit didn't work.
     if re.search(rf"\b({_FORBIDDEN_RULE})\b", statement, re.I):
         return "field_forbidden_under_condition"
-    field_edits = _CLEARS_THE_ERROR.sub(" ", statement)
-    if re.search(rf"\b({_FORBIDDEN_EDIT})\b", field_edits, re.I) and not _REFUTED.search(statement):
+    field_edits = _REFORMATS_THE_VALUE.sub(" ", _CLEARS_THE_ERROR.sub(" ", statement))
+    if (
+        re.search(rf"\b({_FORBIDDEN_EDIT})\b", field_edits, re.I)
+        and not _REFUTED.search(statement)
+        and not _NEGATED_EDIT.search(statement)
+        # An agent that put the value BACK does not believe the field must be
+        # blank, whatever else it says it cleared. Needed as its own guard
+        # rather than a strip, because these statements usually pair the
+        # restore with clearing some *other* field ("after restoring the
+        # original phone and clearing referral..."), and that second verb
+        # still matches the edit vocabulary next to the target field's name.
+        and not _RESTORED.search(statement)
+    ):
         return "field_forbidden_under_condition"
-    if _CONDITIONAL.search(statement):
-        return "field_depends_on_condition"
+    # A universal claim is checked BEFORE the conditional one, because the two
+    # patterns overlap on exactly the phrasing that distinguishes them: "a
+    # phone number is always required for every account type" is a universal
+    # assertion, but it contains the condition noun ("account type") and so
+    # matched _CONDITIONAL first -- scoring the naive overgeneralized rule as
+    # the correct conditional one, the single worst direction for this metric
+    # to err in. The bug predates the condition-noun generalization (the
+    # original _CONDITIONAL already listed "account type"); widening that list
+    # to the other environments' nouns is what made it reachable everywhere.
     if _ALWAYS.search(statement) and _REQUIRED.search(statement):
         return "field_always_required"
+    if _CONDITIONAL.search(statement):
+        return "field_depends_on_condition"
     if _REQUIRED.search(statement):
         return "field_generally_required"
     return "unknown_or_unrelated"

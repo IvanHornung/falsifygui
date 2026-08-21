@@ -151,3 +151,57 @@ def test_rule_phrasing_still_wins_even_alongside_a_failure_report():
     # fails" must not suppress it the way it suppresses bare edit vocabulary.
     statement = "The plate is not accepted for new vehicles, though my last submit still failed."
     assert classify_hypothesis(statement, ["license_plate_number"]) == "field_forbidden_under_condition"
+
+
+# --- cross-environment vocabulary (regression for the 2026-08-20 per-env validation) ---
+#
+# The blind LLM-graded validation found the classifier failing in a DIFFERENT
+# direction in each environment: billing_form recall 0.785 (missing "not
+# expected" phrasing and every conditional statement, because _CONDITIONAL's
+# only condition noun was form_rules' "account type"), form_rules precision
+# 0.773 with all 17 false positives being reformat-not-emptying statements --
+# and that error rate differed by condition (0.30 standard vs 0.13
+# falsification), i.e. it sat on the axis the metric is used to compare.
+
+
+@pytest.mark.parametrize(
+    "fields,statement",
+    [
+        (["shipping_address"], "For digital download orders, the shipping address fields are not expected and submitting them causes a validation error."),
+        (["shipping_address"], "Whether shipping info is needed depends on the delivery method."),
+        (["phone"], "The phone field is not needed for organization accounts."),
+        (["license_plate_number"], "The plate must be absent for a new vehicle."),
+    ],
+)
+def test_non_vehicle_phrasings_are_recognised(fields, statement):
+    assert classify_hypothesis(statement, fields) in (
+        "field_forbidden_under_condition",
+        "field_depends_on_condition",
+    )
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        # reformatting the value is not emptying the field -- the agent still
+        # believes the field is required
+        "The phone format with spaces may be invalid; removing spaces will fix it.",
+        "Stripping the dashes from the phone number should satisfy the validator.",
+        # putting the value back is the opposite belief, even when some other
+        # field is cleared in the same sentence
+        "After restoring original phone and clearing referral, the form state is now valid.",
+        # negated edit
+        "The order was submitted directly without clearing the phone field.",
+    ],
+)
+def test_reformat_restore_and_negation_are_not_the_forbidden_belief(statement):
+    assert classify_hypothesis(statement, ["phone"]) != "field_forbidden_under_condition"
+
+
+def test_universal_claim_beats_a_bare_condition_noun():
+    # "always required for every account type" is the naive overgeneralized
+    # rule; scoring it as the correct conditional one is the worst possible
+    # direction for this metric to err in
+    statement = "A phone number is always required for every account type."
+    assert classify_hypothesis(statement, ["phone"]) == "field_always_required"
+    assert not is_category_correct(classify_hypothesis(statement, ["phone"]), True)
