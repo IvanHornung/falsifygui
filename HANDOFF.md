@@ -28,11 +28,18 @@ recovery cannot come from feedback. Something else supplies the rule.
 **The claim to make** (methodology, not empirical — see §5): *a feedback-quality
 ablation is not comparable across tasks, because the measured slope is set by
 how recoverable the rule is without feedback, not by the agent's ability to
-learn from interaction.* The graded opacity ladder is the instrument; the
-three-environment divergence is the demonstration.
+learn from interaction.* The graded opacity ladder is the instrument. Lead the
+demonstration with the **minimal pair** (§2), not the three-environment spread
+— the pair varies nothing but the rule and so cannot be waved away as a
+confound, which the spread can.
 
-**Do not write "substitutable."** You have corners of a 2x2, not a trade-off
-surface. Say the feedback→recovery slope is *modulated by* the rule.
+**On wording.** The novelty review's advice was to avoid "substitutable"
+because three environments gave only corners of a 2x2. The minimal pair now
+fills the 2x2 properly (n=20/cell, crossed, p=1.45e-11), so an interaction
+claim IS supported. Still avoid implying a continuous trade-off *surface* —
+nothing here measures how many bits of feedback buy how much availability.
+"The two channels are jointly sufficient and individually unnecessary" is
+exactly what the data show and is safe to write.
 
 ---
 
@@ -72,24 +79,20 @@ surface. Say the feedback→recovery slope is *modulated by* the rule.
 - **The classifier's per-environment failures**, now fixed and regression-tested.
 
 ### Open / at risk
-- **"Rule plausibility" as the explanation is REFUTED — superseded by generation rate, see Confirmed.** Kept here because the refutation is worth reporting in the paper as a negative control.
-- (original note)  The blind
-  rating (n=20/rule, controls anchored at 7.00/1.00, scale discriminates) gave
-  vehicle **5.95** > billing **4.60** > form_rules **1.35**. The two
-  environments the account most needs to separate come back *backwards*:
-  vehicle is rated MORE plausible and solves 0%, billing less plausible and
-  solves 82%. Do not report plausibility as the mechanism.
-- ~~Working replacement hypothesis: generation~~ — **now confirmed, see above.** Original note: rating asks
-  "is this rule natural once stated?" The agent must *propose* it unprompted.
-  `scripts/measure_hypothesis_generation.py` measures the latter directly —
-  shows a model the form and the bare `Error.`, asks for ranked candidate
-  causes, blind-grades whether the correct rule appears and at what rank.
-  Smoke test (n=2) went billing 2/2, vehicle 0/2, form_rules 0/2 — the right
-  direction. **The n=25 run was in flight when this was written; results at
-  `outputs/hypothesis_generation/generation.json`.** If generation rate orders
-  billing > vehicle > form_rules, it explains what plausibility could not. If
-  it does not, the semantic account has failed two independent tests and
-  should be dropped, not patched a third time.
+- **Rated plausibility is refuted as the mechanism** — superseded by generation
+  rate (see Confirmed). Worth reporting in the paper anyway, as a negative
+  control that sharpens the recognition-vs-generation distinction: the blind
+  rating (n=20/rule, controls anchored 7.00/1.00, scale discriminates) put
+  vehicle **5.95** above billing **4.60**, i.e. ranked the two key environments
+  backwards against their solve rates. Do not present it as the explanation.
+- **The 24% gap is the best open thread.** vehicle_form generates the correct
+  rule 24% of the time and solves it 0% of the time, so availability is
+  necessary but not sufficient. The likely reason is competition: the agent has
+  just been taught "a plate is always required", and a marginally-available
+  correct rule loses to the overgeneralization the curriculum installed moments
+  earlier. That makes the curriculum an active suppressor rather than a mere
+  setup — a more interesting claim than the headline, and untested. The
+  zero-shot control speaks to it directly.
 - **Zero-shot control is ambiguous so far.** Smoke test: grok failed billing
   cold (no curriculum) at opacity 9 despite solving it 100% with the
   curriculum. If that holds, priors *alone* do not account for the 82% and the
