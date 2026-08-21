@@ -35,7 +35,14 @@
 # Idempotent: any (condition, opacity, temp, repeat) that already has a
 # run_manifest.json is skipped, so an interrupted night is resumable and
 # nothing is re-paid-for.
-set -euo pipefail
+#
+# A single failed run must NOT abort the sweep. These scripts run unattended
+# for hours and the cells are independent and idempotent, so losing the whole
+# remaining queue to one provider error is pure waste -- which is exactly what
+# happened on 2026-08-21, when an exhausted rate-limit retry killed an
+# isolation-3 sweep with 16 of 50 cells still to go. Failures are counted and
+# reported at the end; re-running the script picks up whatever is missing.
+set -uo pipefail
 
 cd "$(dirname "$0")/.."
 PY=.venv/bin/python
@@ -79,6 +86,7 @@ for _c in standard falsification; do for _o in $OPACITY_LEVELS; do for _r in $RE
 echo "[isolation2] $total runs planned (model=$MODEL_NAME, port=$APP_PORT)" | tee -a "$LOG"
 
 run_n=0
+failed_runs=0
 for condition in standard falsification; do
   for opacity in $OPACITY_LEVELS; do
     for rep in $REPLICATES; do
@@ -98,9 +106,15 @@ for condition in standard falsification; do
         --set agent.model_name="$MODEL_NAME" \
         --set seed="$((42 + repeat_id))" \
         --set logging.output_dir="$out_dir" \
-        >> "$LOG" 2>&1
+        >> "$LOG" 2>&1 || {
+        echo "[sweep] RUN FAILED (continuing): $out_dir" | tee -a "$LOG"
+        failed_runs=$((failed_runs + 1))
+      }
     done
   done
 done
 
 echo "[isolation2] all $total runs complete" | tee -a "$LOG"
+if [ "$failed_runs" -gt 0 ]; then
+  echo "[sweep] $failed_runs run(s) failed; re-run this script to retry just those" | tee -a "$LOG"
+fi
