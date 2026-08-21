@@ -36,6 +36,63 @@ environments. Fields now come from each episode record's own
 production), and the rubric -- which has to name the rule, the fields, and
 the condition under which they must be blank -- is per-environment text in
 ENVIRONMENTS below.
+
+RESULTS SO FAR (grok-4.3 grader, stratified 50/50 by keyword verdict):
+
+    env            n    precision  recall  kappa
+    vehicle_form   200  0.740      0.937   0.690
+    billing_form   150  0.973      0.785   0.707
+    form_rules     150  0.773      0.967   0.747
+
+The three environments fail in three different directions, so the single
+vehicle_form validation does not license the other two. Known failure modes,
+documented here rather than fixed, because tuning against the sample that
+measured them would make the numbers meaningless -- any fix must be
+re-validated on a fresh sample/seed:
+
+1. billing_form, FALSE NEGATIVES (20/75 keyword-negative rows). Two causes.
+   (a) _FORBIDDEN_RULE lacks the vocabulary these agents actually use:
+       "not needed", "not expected", "must be absent", "when they shouldn't
+       be", "the presence of ... triggers a validation error", "forbids".
+       e.g. "For digital download orders, the 'Shipping address' fields are
+       not expected and submitting them causes a validation error."
+   (b) _CONDITIONAL is form_rules-specific: its only environment-flavoured
+       alternative is "account type". billing conditions on delivery method
+       / order type and vehicle on registration type, so conditional
+       statements there fall through to unknown_or_unrelated. e.g. "For
+       in-store pickup, the provided shipping fields are acceptable and
+       direct submit succeeds (unlike digital)."
+
+2. form_rules, FALSE POSITIVES (17/75 keyword-positive rows; ALL 17 are one
+   class). _FORBIDDEN_EDIT's clear/remove verbs fire whenever the statement
+   mentions the field, but in form_rules the overwhelmingly common edit is a
+   REFORMAT of the phone, not an emptying of it -- and the agent making it
+   believes phone is required:
+       "The phone format with spaces may be invalid for the organization
+        exception validator; removing spaces will fix it."
+       "The error might be related to the phone number format - perhaps the
+        '+1' country code prefix is not allowed for these account types."
+   A second sub-class attaches the emptying verb to a DIFFERENT field while
+   naming phone, and is explicitly the anti-hypothesis:
+       "After restoring original phone and clearing referral, the form state
+        is now valid and submit will succeed."
+   Recognisable on the full corpus, not just the graded sample: a crude
+   reformat/restore surface pattern hits 21/94 (22%) of form_rules'
+   keyword-positive statements.
+
+3. Both environments, NEGATION BLINDNESS (the 2 billing FPs): "the pre-filled
+   form including shipping details can be submitted directly WITHOUT clearing
+   fields" scores field_forbidden_under_condition off the word "clearing".
+
+The form_rules error is the dangerous kind because it is not uniform across
+the axis the metric is used to compare. Prevalence-corrected against the
+graded sample, the correct-hypothesis rate moves in OPPOSITE directions by
+condition -- standard 0.076 -> 0.054, falsification 0.118 -> 0.158 -- so the
+keyword number compresses the standard/falsification gap from ~2.9x to ~1.6x.
+(FP rate standard 13/44 vs falsification 4/31, Fisher p=0.10: underpowered,
+which is a reason to distrust it, not to dismiss it.) billing_form's bias is
+uniform (+0.05 in both conditions), so it understates the level but does not
+distort the comparison.
 """
 
 from __future__ import annotations
