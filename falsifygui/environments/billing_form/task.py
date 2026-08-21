@@ -6,6 +6,7 @@ environment's own task file and schemas.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import yaml
@@ -40,12 +41,26 @@ def load_task_instances(path: str | Path = DEFAULT_TASKS_PATH) -> dict[str, Task
         instances[instance.task_id] = instance
     return instances
 
+# A counterfactual task set (same form, same fields, same constraint
+# operators, but the forbidden_if condition pointed at a semantically
+# implausible case) is how the priors-vs-feedback claim gets a WITHIN-
+# environment control: comparing three different environments confounds rule
+# plausibility with field type, form layout and vocabulary, so an effect
+# across them is not attributable to plausibility alone. Overriding the task
+# file swaps only the rule's semantics and holds the rest of the environment
+# fixed. The cache is keyed by resolved path so two task sets can be loaded
+# in one process without one silently serving the other's tasks.
+_CACHE: dict[str, dict[str, TaskInstance]] = {}
 
-_CACHE: dict[str, TaskInstance] | None = None
+
+def _tasks_path() -> Path:
+    override = os.environ.get("FALSIFYGUI_BILLING_FORM_TASKS")
+    return Path(override) if override else DEFAULT_TASKS_PATH
 
 
 def get_task_instances() -> dict[str, TaskInstance]:
-    global _CACHE
-    if _CACHE is None:
-        _CACHE = load_task_instances()
-    return _CACHE
+    path = _tasks_path()
+    key = str(path.resolve())
+    if key not in _CACHE:
+        _CACHE[key] = load_task_instances(path)
+    return _CACHE[key]

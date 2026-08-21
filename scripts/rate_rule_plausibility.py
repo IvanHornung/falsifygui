@@ -62,6 +62,8 @@ from falsifygui.cli import _load_dotenv
 _MAX_RETRIES = 6
 _RETRY_MAX_DELAY_S = 60.0
 
+RATER_BASE_URL_DEFAULT = "https://ivanhor2003-6937-resource.services.ai.azure.com/openai/v1"
+
 SCALE_MIN, SCALE_MAX = 1, 7
 
 RUBRIC = f"""You are an experienced web-form and product designer. You will be \
@@ -196,7 +198,10 @@ def build_client():
     import openai
 
     _load_dotenv()
-    base_url = os.environ.get("RATER_BASE_URL") or os.environ.get("OPENAI_BASE_URL")
+    # .env's OPENAI_BASE_URL points at a different Azure host that does not
+    # serve grok-4.3, so default to the rater deployment explicitly rather than
+    # inheriting it -- otherwise a bare invocation 404s.
+    base_url = os.environ.get("RATER_BASE_URL") or RATER_BASE_URL_DEFAULT
     api_key = os.environ.get("OPENAI_API_KEY")
     if not api_key:
         raise SystemExit("OPENAI_API_KEY not set (.env not found?)")

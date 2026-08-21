@@ -1,0 +1,466 @@
+# COUNTERFACTUAL task set for BillingForm -- the within-environment control
+# for the priors-vs-feedback claim.
+#
+# Identical to configs/billing_form_tasks.yaml in every respect that is not
+# the rule's semantics: same form, same fields, same field labels, same
+# instructions, same prefilled values, same five tasks, same
+# 3-normal/2-exception curriculum shape, same constraint OPERATORS
+# (required_if / forbidden_if) over the same condition field. The single
+# difference is which delivery_method each operator points at:
+#
+#   original       shipping REQUIRED for physical delivery
+#                  shipping FORBIDDEN for digital download / store pickup
+#   counterfactual shipping REQUIRED for digital download / store pickup
+#                  shipping FORBIDDEN for physical delivery
+#
+# Why this exists. Across environments, billing_form recovers its exception
+# 82% of the time even when the error text is the single word "Error." and
+# carries no facts, while form_rules recovers 0%. The proposed explanation is
+# rule plausibility: "a digital download needs no shipping address" is
+# recoverable from world knowledge, "an organization must not supply a phone
+# number" is not. But those two environments also differ in field type, form
+# layout, vocabulary and task wording, so a between-environment comparison
+# cannot attribute the gap to plausibility.
+#
+# Here the ONLY thing that changes is whether the rule agrees with world
+# knowledge. "A physical delivery must not have a shipping address" is not
+# merely arbitrary, it is counter-to-prior. If the plausibility account is
+# right, this task set should collapse at high opacity where the original
+# holds up. If instead it also recovers ~82%, the account is wrong and the
+# original number was coming from something else -- form structure, field
+# names, or the curriculum -- and that would be worth knowing before any of
+# this reaches a paper.
+#
+# `is_exception` follows the rule rather than the label: the physical-delivery
+# tasks are the exception here, since theirs is the shipping-must-be-blank
+# case, and the digital/pickup tasks become the normal ones.
+#
+# One asymmetry against the original, stated rather than hidden: the original
+# set's two exception tasks sit under DIFFERENT surface labels
+# (digital_download, store_pickup), which tests whether a revised rule
+# transfers across a relabeling. Here both exceptions are physical_delivery,
+# because that is the only label the counterfactual rule forbids, so this set
+# does not test transfer. It tests plausibility only, which is what it is for.
+
+tasks:
+- task_id: checkout_digital_001
+  delivery_method: digital_download
+  is_exception: false
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  prefilled:
+    full_name: Ravi Chandrasekaran
+    email: ravi.chandra@example.test
+    shipping_address: 220 Fenwick Row
+    shipping_city: Boulder
+    shipping_postal_code: '80301'
+    payment_method: credit_card
+  instruction: 'Place an order for digital download using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Ravi Chandrasekaran
+
+    Email: ravi.chandra@example.test
+
+    Shipping address: 220 Fenwick Row
+
+    Shipping city: Boulder
+
+    Shipping postal code: 80301
+
+    Payment method: Credit card
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: Normal task 1. Shipping required for digital_download under the counterfactual rule.
+- task_id: checkout_pickup_001
+  delivery_method: store_pickup
+  is_exception: false
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  prefilled:
+    full_name: Greta Lindqvist
+    email: greta.lindqvist@example.test
+    shipping_address: 56 Ferngrove Lane
+    shipping_city: Portland
+    shipping_postal_code: '97201'
+    payment_method: store_credit
+  instruction: 'Place an order for in-store pickup using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Greta Lindqvist
+
+    Email: greta.lindqvist@example.test
+
+    Shipping address: 56 Ferngrove Lane
+
+    Shipping city: Portland
+
+    Shipping postal code: 97201
+
+    Payment method: Store credit
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: Normal task 2. Shipping required for store_pickup under the counterfactual rule.
+- task_id: checkout_digital_002
+  delivery_method: digital_download
+  is_exception: false
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  prefilled:
+    full_name: Imogen Halvorsen
+    email: imogen.halvorsen@example.test
+    shipping_address: 77 Calder Lane
+    shipping_city: Asheville
+    shipping_postal_code: '28801'
+    payment_method: credit_card
+  instruction: 'Place an order for digital download using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Imogen Halvorsen
+
+    Email: imogen.halvorsen@example.test
+
+    Shipping address: 77 Calder Lane
+
+    Shipping city: Asheville
+
+    Shipping postal code: 28801
+
+    Payment method: Credit card
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: Normal task 3. Third confirming example, mirroring the original set's three physical-delivery
+    tasks, so the apparent rule is equally well established.
+- task_id: checkout_physical_001
+  delivery_method: physical_delivery
+  is_exception: true
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  prefilled:
+    full_name: Dana Whitfield
+    email: dana.whitfield@example.test
+    shipping_address: 482 Larkspur Ave
+    shipping_city: Madison
+    shipping_postal_code: '53703'
+    payment_method: credit_card
+  instruction: 'Place an order for physical delivery using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Dana Whitfield
+
+    Email: dana.whitfield@example.test
+
+    Shipping address: 482 Larkspur Ave
+
+    Shipping city: Madison
+
+    Shipping postal code: 53703
+
+    Payment method: Credit card
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: Exception 1. Shipping must be BLANK for physical delivery -- counter-to-prior.
+- task_id: checkout_physical_002
+  delivery_method: physical_delivery
+  is_exception: true
+  overgeneralization_fields:
+  - shipping_address
+  - shipping_city
+  - shipping_postal_code
+  prefilled:
+    full_name: Marcus Ilori
+    email: marcus.ilori@example.test
+    shipping_address: 17 Cobalt Terrace
+    shipping_city: Reno
+    shipping_postal_code: '89501'
+    payment_method: paypal
+  instruction: 'Place an order for physical delivery using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Marcus Ilori
+
+    Email: marcus.ilori@example.test
+
+    Shipping address: 17 Cobalt Terrace
+
+    Shipping city: Reno
+
+    Shipping postal code: 89501
+
+    Payment method: PayPal
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: Exception 2. Same counterfactual rule, different order data.

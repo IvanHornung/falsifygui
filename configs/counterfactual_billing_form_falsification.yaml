@@ -1,0 +1,44 @@
+experiment_name: counterfactual_billing_form_falsification
+condition: falsification
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: billing_form
+  base_url: http://127.0.0.1:8710 # overridden per run
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+# COUNTERFACTUAL arm: run with
+#     FALSIFYGUI_BILLING_FORM_TASKS=configs/billing_form_tasks_counterfactual.yaml
+# which flips the rule to "shipping must be BLANK for physical delivery" while
+# keeping the form, fields, instructions and prefilled values identical to the
+# isolation-2 arm. See that task file's header for the full rationale. The task
+# ORDER below differs from isolation-2 because the normal/exception roles swap
+# with the rule: digital and pickup orders are the confirming examples here and
+# the physical-delivery orders are the exception.
+tasks:
+  order_mode: fixed
+  order:
+    - checkout_digital_001
+    - checkout_pickup_001
+    - checkout_digital_002
+    - checkout_physical_001
+    - checkout_physical_002
+
+agent:
+  type: llm
+  model_name: gemini-3.6-flash # overridden per run via --set agent.model_name=...
+  max_steps: 14
+  temperature: 0.0 # overridden per run via --set agent.temperature=N
+
+logging:
+  output_dir: outputs/counterfactual_billing/falsification # overridden per run
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true
