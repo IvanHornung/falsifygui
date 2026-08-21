@@ -52,14 +52,16 @@ import random
 import re
 import statistics
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from falsifygui.cli import _load_dotenv
 
-_MAX_RETRIES = 6
+_MAX_RETRIES = 8
 _RETRY_MAX_DELAY_S = 60.0
 
 RATER_BASE_URL_DEFAULT = "https://ivanhor2003-6937-resource.services.ai.azure.com/openai/v1"
@@ -279,6 +281,7 @@ def main() -> int:
     ap.add_argument("--temperature", type=float, default=1.0)
     ap.add_argument("--model", default=os.environ.get("RATER_MODEL", "grok-4.3"))
     ap.add_argument("--out", default="outputs/rule_plausibility")
+    ap.add_argument("--workers", type=int, default=8, help="concurrent rating calls")
     ap.add_argument("--limit", type=int, default=None, help="stop after N calls (smoke test)")
     args = ap.parse_args()
 
@@ -297,14 +300,40 @@ def main() -> int:
 
     samples: dict[str, list[int]] = {r["rule_id"]: [] for r in RULES}
     unparsed = 0
-    for i, rule in enumerate(tasks, 1):
-        v = rate(client, args.model, args.temperature, rule)
-        if v is None:
-            unparsed += 1
-        else:
-            samples[rule["rule_id"]].append(v)
-        if i % 20 == 0 or i == len(tasks):
-            print(f"  {i}/{len(tasks)}")
+    partial = out_dir / "ratings_partial.json"
+    lock = threading.Lock()
+    done = 0
+
+    def run_one(rule: dict) -> None:
+        nonlocal unparsed, done
+        try:
+            v = rate(client, args.model, args.temperature, rule)
+        except RuntimeError as exc:
+            # The deployment is shared with the running sweeps; if backoff has
+            # been exhausted, keep the ratings already collected rather than
+            # throwing away the whole run. Because the task order is shuffled,
+            # a truncated run stays roughly balanced across rules.
+            with lock:
+                print(f"  dropping one rating: {exc}", flush=True)
+                unparsed += 1
+            return
+        with lock:
+            if v is None:
+                unparsed += 1
+            else:
+                samples[rule["rule_id"]].append(v)
+            done += 1
+            # checkpoint: a run killed at 120/140 should still be analyzable
+            # without re-spending the quota.
+            partial.write_text(json.dumps(samples))
+            if done % 10 == 0 or done == len(tasks):
+                print(f"  {done}/{len(tasks)}", flush=True)
+
+    # Ratings are independent single-shot calls, so they parallelize cleanly.
+    # Serially this deployment takes minutes per call while the sweeps are
+    # running; the retry loop above absorbs the 429s that concurrency provokes.
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        list(pool.map(run_one, tasks))
 
     rows = summarize(samples)
     reals = {r["rule_id"]: r for r in rows if r["kind"] == "real"}
