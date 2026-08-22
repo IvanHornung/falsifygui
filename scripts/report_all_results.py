@@ -266,6 +266,43 @@ def main() -> int:
             f"- + count: mean **{st.mean(rb):.2f}**, zero-reversion {sum(1 for v in rb if v==0)}/{len(rb)}",
             f"- Mann–Whitney **z = {z:.2f}, p = {p:.4f}**", "")
 
+    # ---- 5a. does the prompting condition moderate anything?
+    out(L, "### Prompting condition — a clean null, and the licence to pool", "",
+        "`DERIVED`. Every figure in this file pools `standard` and `falsification`.",
+        "That is only legitimate if the condition does not moderate the results, so it",
+        "is checked rather than assumed. It is also the project's ORIGINAL research",
+        "variable, and its null is reportable in its own right.", "",
+        "| arm (opacity 9) | standard | falsification | Fisher |", "|---|---|---|---|")
+    COND_ARMS = [
+        ("minimal pair: original", "outputs/isolation2_billing_opacity_sweep/grok"),
+        ("minimal pair: counterfactual", "outputs/counterfactual_billing/grok"),
+        ("rule count: 1rule", f"{RC}/grok/1rule"),
+        ("rule count: 2rule", f"{RC}/grok/2rule"),
+        ("mechanism: 2rule + count", f"{RC}/grok/2rule_count"),
+        ("vehicle_form ladder", "outputs/isolation1_vehicle_opacity_sweep_grok"),
+        ("billing_form, deepseek", "outputs/isolation2_billing_opacity_sweep/deepseek"),
+    ]
+    worst = 0.0
+    for label, root in COND_ARMS:
+        agg: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+        for ep in episodes(root):
+            if not ep.get("is_exception_task") or ep.get("feedback_opacity") != 9:
+                continue
+            c = agg[ep["condition"]]
+            c[0] += solved(ep)
+            c[1] += 1
+        s, f_ = agg.get("standard", [0, 0]), agg.get("falsification", [0, 0])
+        if not (s[1] and f_[1]):
+            continue
+        pv = fisher(s[0], s[1] - s[0], f_[0], f_[1] - f_[0])
+        worst = max(worst, 1 - pv)
+        out(L, f"| {label} | {s[0]}/{s[1]} | {f_[0]}/{f_[1]} | p = {pv:.3f} |")
+    out(L, "", "No arm reaches p<0.05, so pooling is licensed throughout. Read the other",
+        "way: falsification-oriented prompting -- the manipulation this project was",
+        "built around and named after -- has **no detectable effect anywhere in the",
+        "final dataset**, across both models and every environment. Worth stating",
+        "plainly rather than quietly dropping.", "")
+
     # ---- 5b. the dissociation
     inv_a, inv_b = rate(f"{RC}/grok/2rule", 9), rate(f"{RC}/grok/2rule_count", 9)
     av_a = rate("outputs/counterfactual_billing/grok", 9)

@@ -97,6 +97,29 @@ information; the opacity rung is unchanged.
 - + count: mean **0.30**, zero-reversion 69/80
 - Mann–Whitney **z = 2.94, p = 0.0033**
 
+### Prompting condition — a clean null, and the licence to pool
+
+`DERIVED`. Every figure in this file pools `standard` and `falsification`.
+That is only legitimate if the condition does not moderate the results, so it
+is checked rather than assumed. It is also the project's ORIGINAL research
+variable, and its null is reportable in its own right.
+
+| arm (opacity 9) | standard | falsification | Fisher |
+|---|---|---|---|
+| minimal pair: original | 10/10 | 10/10 | p = 1.000 |
+| minimal pair: counterfactual | 0/10 | 0/10 | p = 1.000 |
+| rule count: 1rule | 10/10 | 10/10 | p = 1.000 |
+| rule count: 2rule | 25/40 | 21/40 | p = 0.498 |
+| mechanism: 2rule + count | 34/40 | 31/40 | p = 0.568 |
+| vehicle_form ladder | 5/10 | 6/10 | p = 1.000 |
+| billing_form, deepseek | 5/10 | 8/10 | p = 0.350 |
+
+No arm reaches p<0.05, so pooling is licensed throughout. Read the other
+way: falsification-oriented prompting -- the manipulation this project was
+built around and named after -- has **no detectable effect anywhere in the
+final dataset**, across both models and every environment. Worth stating
+plainly rather than quietly dropping.
+
 ### Dissociation — what the count does NOT fix
 
 `DERIVED`. The same intervention applied to a task limited by a different
