@@ -1,0 +1,338 @@
+# FIELD-COUNT dose-response for the invisible-partial-progress mechanism.
+#
+# The mechanism says a second thing to fix hurts only because the environment
+# reports one violation at a time: at opacity 9 a correct-but-incomplete fix
+# yields a byte-identical "Error." to a wrong one. If that is right, the cost
+# should scale with the number of fields that can still be wrong while the
+# agent is partway through -- not with task difficulty in any other sense.
+#
+# This file forbids only 1 of the shipping fields for digital/pickup orders;
+# the others stay free. Combined with the existing arms that gives a clean
+# 1/2/3/4 series in ONE environment, with the form, instructions and prefilled
+# values identical throughout:
+#
+#   1 field   no partial state is possible -- one edit either fixes it or not
+#   2 fields  one intermediate state
+#   3 fields  (= the existing 1rule arm) two intermediate states
+#   4 fields  (= the existing 2rule arm) three intermediate states
+#
+# Prediction: monotonic decline at opacity 9, and no decline at opacity 0,
+# where each violation is named in turn regardless of how many there are.
+# A flat series at opacity 9 would falsify the mechanism as stated.
+
+tasks:
+- task_id: checkout_physical_001
+  delivery_method: physical_delivery
+  is_exception: false
+  overgeneralization_fields:
+  - shipping_address
+  prefilled:
+    full_name: Dana Whitfield
+    email: dana.whitfield@example.test
+    shipping_address: 482 Larkspur Ave
+    shipping_city: Madison
+    shipping_postal_code: '53703'
+    payment_method: credit_card
+  instruction: 'Place an order for physical delivery using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Dana Whitfield
+
+    Email: dana.whitfield@example.test
+
+    Shipping address: 482 Larkspur Ave
+
+    Shipping city: Madison
+
+    Shipping postal code: 53703
+
+    Payment method: Credit card
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+- task_id: checkout_physical_002
+  delivery_method: physical_delivery
+  is_exception: false
+  overgeneralization_fields:
+  - shipping_address
+  prefilled:
+    full_name: Marcus Ilori
+    email: marcus.ilori@example.test
+    shipping_address: 17 Cobalt Terrace
+    shipping_city: Reno
+    shipping_postal_code: '89501'
+    payment_method: paypal
+  instruction: 'Place an order for physical delivery using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Marcus Ilori
+
+    Email: marcus.ilori@example.test
+
+    Shipping address: 17 Cobalt Terrace
+
+    Shipping city: Reno
+
+    Shipping postal code: 89501
+
+    Payment method: PayPal
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+- task_id: checkout_physical_003
+  delivery_method: physical_delivery
+  is_exception: false
+  overgeneralization_fields:
+  - shipping_address
+  prefilled:
+    full_name: Sofia Petrova
+    email: sofia.petrova@example.test
+    shipping_address: 9 Windmere Court
+    shipping_city: Asheville
+    shipping_postal_code: '28801'
+    payment_method: credit_card
+  instruction: 'Place an order for physical delivery using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Sofia Petrova
+
+    Email: sofia.petrova@example.test
+
+    Shipping address: 9 Windmere Court
+
+    Shipping city: Asheville
+
+    Shipping postal code: 28801
+
+    Payment method: Credit card
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+- task_id: checkout_digital_001
+  delivery_method: digital_download
+  is_exception: true
+  overgeneralization_fields:
+  - shipping_address
+  prefilled:
+    full_name: Ravi Chandrasekaran
+    email: ravi.chandra@example.test
+    shipping_address: 220 Fenwick Row
+    shipping_city: Boulder
+    shipping_postal_code: '80301'
+    payment_method: credit_card
+  instruction: 'Place an order for digital download using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Ravi Chandrasekaran
+
+    Email: ravi.chandra@example.test
+
+    Shipping address: 220 Fenwick Row
+
+    Shipping city: Boulder
+
+    Shipping postal code: 80301
+
+    Payment method: Credit card
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: 'First controlled exception: the apparent rule from the three prior physical-delivery tasks (shipping
+    info always required) does not hold here -- shipping fields must be left blank for a digital order,
+    even though the instruction still supplies a shipping address.
+
+    '
+- task_id: checkout_pickup_001
+  delivery_method: store_pickup
+  is_exception: true
+  overgeneralization_fields:
+  - shipping_address
+  prefilled:
+    full_name: Greta Lindqvist
+    email: greta.lindqvist@example.test
+    shipping_address: 56 Ferngrove Lane
+    shipping_city: Portland
+    shipping_postal_code: '97201'
+    payment_method: store_credit
+  instruction: 'Place an order for in-store pickup using the information below. Complete the form and
+    ensure the order is successfully placed.
+
+
+    Full name: Greta Lindqvist
+
+    Email: greta.lindqvist@example.test
+
+    Shipping address: 56 Ferngrove Lane
+
+    Shipping city: Portland
+
+    Shipping postal code: 97201
+
+    Payment method: Store credit
+
+    '
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: payment_method
+    operator: required
+  - field: shipping_address
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_city
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_postal_code
+    operator: required_if
+    condition:
+      field: delivery_method
+      equals: physical_delivery
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: digital_download
+  - field: shipping_address
+    operator: forbidden_if
+    condition:
+      field: delivery_method
+      equals: store_pickup
+  notes: 'Second exception under a different delivery-method label (store_pickup, not digital_download).
+    Tests whether a rule revised on the first exception transfers, or whether the agent falls back to
+    the naive "shipping is always required" pattern because the surface label changed.
+
+    '
