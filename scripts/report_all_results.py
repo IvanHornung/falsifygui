@@ -266,6 +266,27 @@ def main() -> int:
             f"- + count: mean **{st.mean(rb):.2f}**, zero-reversion {sum(1 for v in rb if v==0)}/{len(rb)}",
             f"- Mann–Whitney **z = {z:.2f}, p = {p:.4f}**", "")
 
+    # ---- 5b. the dissociation
+    inv_a, inv_b = rate(f"{RC}/grok/2rule", 9), rate(f"{RC}/grok/2rule_count", 9)
+    av_a = rate("outputs/counterfactual_billing/grok", 9)
+    av_b = rate("outputs/counterfactual_billing/grok_count", 9)
+    if av_b[1]:
+        out(L, "### Dissociation — what the count does NOT fix", "",
+            "`DERIVED`. The same intervention applied to a task limited by a different",
+            "cause. The counterfactual rule is counter-to-prior, so the agent cannot",
+            "generate it at all; knowing how many issues remain tells it nothing useful.",
+            "A predicted null, and the reason the count is a specific mechanism rather",
+            "than a general performance boost.", "",
+            "| arm | limited by | plain `Error.` | + count | Fisher |", "|---|---|---|---|---|",
+            f"| 2rule | invisible partial progress | {pct(*inv_a)} | {pct(*inv_b)} | "
+            f"**p = {fisher(inv_a[0],inv_a[1]-inv_a[0],inv_b[0],inv_b[1]-inv_b[0]):.4f}** |",
+            f"| counterfactual | rule unavailable | {pct(*av_a)} | {pct(*av_b)} | "
+            f"p = {fisher(av_a[0],av_a[1]-av_a[0],av_b[0],av_b[1]-av_b[0]):.4f} |", "",
+            "The count moves the invisibility-limited arm and leaves the",
+            "availability-limited one on the floor. Progress information helps an agent",
+            "that already has a candidate rule and cannot tell whether it was right; it",
+            "does nothing for one that never had a candidate.", "")
+
     # ---- 6. graded measures
     out(L, "---", "", "## 5. LLM-graded measures", "",
         "`GRADED` — recomputed from each grader's saved JSON, not re-run.", "")
