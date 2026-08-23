@@ -122,16 +122,20 @@ def graded_feedback_message(
 
     if constraint.operator in ("forbidden", "forbidden_if"):
         specific = (
-            f"Remove the {label} field and resubmit{condition_text} -- it is forbidden.",  # FIELD+COND+RULE+ACTION
-            f"The {label} must be removed{condition_text} before you resubmit.",  # FIELD+COND+ACTION
+            # FIELD+COND+RULE+ACTION
+            f"Remove the {label} field and resubmit{condition_text} -- it is forbidden.",
+            # FIELD+COND+ACTION
+            f"The {label} must be removed{condition_text} before you resubmit.",
             f"The {label} must be left blank{condition_text}.",  # FIELD+COND
             f"{label.capitalize()} is not accepted.",  # FIELD
             _NO_FACTS,
         )
     elif constraint.operator in ("required", "required_if"):
         specific = (
-            f"Add a value to the {label} field and resubmit{condition_text} -- it is required.",  # FIELD+COND+RULE+ACTION
-            f"You must add a value to the {label} field{condition_text} before you resubmit.",  # FIELD+COND+ACTION
+            # FIELD+COND+RULE+ACTION
+            f"Add a value to the {label} field and resubmit{condition_text} -- it is required.",
+            # FIELD+COND+ACTION
+            f"You must add a value to the {label} field{condition_text} before you resubmit.",
             f"The {label} must be provided{condition_text}.",  # FIELD+COND
             f"{label.capitalize()} is required.",  # FIELD
             _NO_FACTS,
@@ -142,8 +146,9 @@ def graded_feedback_message(
         # 0 and 1 are an intentional register-only restatement of the same
         # facts (see module docstring), not a fabricated 4th fact.
         specific = (
-            f"The {label} field has an unacceptable value{condition_text} -- change it and resubmit.",  # FIELD+COND+ACTION
-            f"The {label} field has an unacceptable value{condition_text} -- change it and resubmit.",  # FIELD+COND+ACTION (restatement)
+            # FIELD+COND+ACTION, then an intentional register-only restatement
+            f"The {label} field has an unacceptable value{condition_text} -- change it and resubmit.",
+            f"The {label} field has an unacceptable value{condition_text} -- change it and resubmit.",
             f"The {label} field has an unacceptable value{condition_text}.",  # FIELD+COND
             f"{label.capitalize()} has an unacceptable value.",  # FIELD
             _NO_FACTS,
