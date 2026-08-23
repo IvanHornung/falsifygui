@@ -65,6 +65,22 @@ class EvaluationConfig(BaseModel):
 LEGACY_STRATEGY_VALUES = {"standard": "baseline", "falsification": "counterexample"}
 
 
+class ReplicateConfig(BaseModel):
+    """The knob whose absence made the first opacity result a step function.
+
+    At temperature 0 with n tasks per cell, the only representable outcomes
+    are k/n for k <= n -- with n=2 that is a cliff by construction, before
+    any model runs. One deterministic reference run plus N sampled runs is
+    the design that turns a cell back into a distribution with error bars.
+    """
+
+    # Arms pinned to temperature 0.0: a reference trajectory, not a sample.
+    deterministic: int = 1
+    # Arms at sampling_temperature: the ones error bars come from.
+    sampled: int = 4
+    sampling_temperature: float = 0.7
+
+
 class ExperimentConfig(BaseModel):
     experiment_name: str
     # Canonical name for the manipulated variable. The legacy spelling --
@@ -74,6 +90,13 @@ class ExperimentConfig(BaseModel):
     prompt_strategy: Literal["baseline", "counterexample"]
     seed: int = 42
     memory_mode: Literal["persistent", "reset_each_task"] = "persistent"
+    # Persistent memory across a multi-task curriculum is the transfer
+    # manipulation when it is chosen, and silent cross-task contamination
+    # when it is inherited. In the replicated schema it must be chosen.
+    allow_carryover: bool = False
+    # Presence of this block switches `falsifygui run` from one run to the
+    # replicated cell design (see experiments/replicates.py).
+    replicates: ReplicateConfig | None = None
 
     environment: EnvironmentConfig = EnvironmentConfig()
     tasks: TasksConfig
@@ -94,6 +117,40 @@ class ExperimentConfig(BaseModel):
         if isinstance(value, str):
             data["prompt_strategy"] = LEGACY_STRATEGY_VALUES.get(value, value)
         return data
+
+    @model_validator(mode="after")
+    def _memory_mode_is_a_choice_not_an_inheritance(self) -> ExperimentConfig:
+        multi_task = len(self.tasks.order) > 1
+        carryover = self.memory_mode == "persistent" and multi_task
+        if self.replicates is not None:
+            # New schema: where the paper's numbers get made, the contract is
+            # hard. Contamination has to be chosen out loud.
+            if "memory_mode" not in self.model_fields_set:
+                raise ValueError(
+                    "a replicated experiment must set memory_mode explicitly "
+                    "(persistent or reset_each_task); the default is not a decision"
+                )
+            if carryover and not self.allow_carryover:
+                raise ValueError(
+                    "memory_mode: persistent with more than one task carries agent "
+                    "memory across tasks. If that transfer is the manipulation, say "
+                    "so with allow_carryover: true; otherwise use reset_each_task."
+                )
+        elif carryover:
+            # Legacy schema: every shipped config does this on purpose or by
+            # inheritance, and breaking 40 working configs on migration day is
+            # worse than warning on them. The hard error lives above.
+            import warnings
+
+            warnings.warn(
+                f"{self.experiment_name}: memory_mode is 'persistent' across "
+                f"{len(self.tasks.order)} tasks -- task N's agent memory includes "
+                "task N-1. Fine if transfer is the point; add replicates: and "
+                "allow_carryover: true to make it explicit, or set reset_each_task.",
+                UserWarning,
+                stacklevel=2,
+            )
+        return self
 
 
 def _set_dotted(data: dict, dotted_key: str, value: Any) -> None:

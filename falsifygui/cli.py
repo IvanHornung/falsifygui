@@ -82,11 +82,15 @@ def _cmd_app(args: argparse.Namespace) -> None:
 
 def _cmd_run(args: argparse.Namespace) -> None:
     from falsifygui.experiments.config import load_config
+    from falsifygui.experiments.replicates import run_replicated
     from falsifygui.experiments.runner import run_experiment
 
     overrides = dict(o.split("=", 1) for o in args.overrides)
     config = load_config(args.config, overrides=overrides)
-    output_dir = run_experiment(config)
+    if config.replicates is not None:
+        output_dir = run_replicated(config)
+    else:
+        output_dir = run_experiment(config)
     print(f"Run complete. Outputs written to {output_dir}")
 
 
