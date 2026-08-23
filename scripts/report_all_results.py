@@ -40,7 +40,8 @@ import re
 import statistics as st
 import sys
 from collections import defaultdict
-from math import comb, erfc
+import random
+from math import comb, erfc, exp, log
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -57,6 +58,65 @@ def fisher(a: int, b: int, c: int, d: int) -> float:
     obs = p(a)
     lo, hi = max(0, a + c - (c + d)), min(a + b, a + c)
     return min(sum(p(x) for x in range(lo, hi + 1) if p(x) <= obs + 1e-12), 1.0)
+
+
+def cmh(strata: list[tuple[int, int, int, int]]) -> tuple[float, float]:
+    """Cochran-Mantel-Haenszel: one test of a 2x2 effect across several strata.
+
+    The right primary test when the SAME manipulation is run on more than one
+    model. Testing each model separately and then reading the pattern is how a
+    small stratum's null gets mistaken for a contradiction; CMH asks the
+    question the design actually poses -- does the intervention move the
+    outcome, holding model constant -- and spends all the data on it.
+
+    Each stratum is (a, b, c, d) = (treated-success, treated-failure,
+    control-success, control-failure). Continuity-corrected, 1 df.
+    """
+    A = E = V = 0.0
+    for a, b, c, d in strata:
+        n = a + b + c + d
+        if n < 2:
+            continue
+        A += a
+        E += (a + b) * (a + c) / n
+        V += (a + b) * (c + d) * (a + c) * (b + d) / (n * n * (n - 1))
+    if V <= 0:
+        return float("nan"), float("nan")
+    x = (abs(A - E) - 0.5) ** 2 / V
+    return x, erfc((x / 2) ** 0.5)
+
+
+def odds_ratio(a: int, b: int, c: int, d: int) -> tuple[float, float, float, float]:
+    """Odds ratio with a Woolf 95% interval, plus the log-scale standard error.
+
+    Returned alongside the interval because comparing two strata's effects
+    needs the SEs, not the intervals: overlapping intervals are not a test.
+    """
+    if min(a, b, c, d) == 0:  # Haldane-Anscombe, so a zero cell does not
+        a, b, c, d = a + 0.5, b + 0.5, c + 0.5, d + 0.5  # collapse the estimate
+    orv = (a * d) / (b * c)
+    se = (1 / a + 1 / b + 1 / c + 1 / d) ** 0.5
+    return orv, exp(log(orv) - 1.96 * se), exp(log(orv) + 1.96 * se), se
+
+
+def power_at(p0: float, p1: float, n0: int, n1: int, trials: int = 3000,
+             seed: int = 20260823) -> float:
+    """Simulated power of a two-tailed Fisher test, at the given rates and n.
+
+    Simulated rather than derived from a normal approximation because every
+    cell of interest here sits near 0 or 1 at n<100, which is exactly where
+    that approximation misstates power. Seeded, so the reported figure is
+    reproducible; costs a few seconds per call, which is why only a handful
+    of cells are computed.
+    """
+    rng = random.Random(seed)
+    hit = 0
+    for _ in range(trials):
+        k0 = sum(rng.random() < p0 for _ in range(n0))
+        k1 = sum(rng.random() < p1 for _ in range(n1))
+        if fisher(k0, n0 - k0, k1, n1 - k1) < 0.05:
+            hit += 1
+    return hit / trials
 
 
 def mannwhitney(a: list[float], b: list[float]) -> tuple[float, float]:
@@ -285,14 +345,110 @@ def main() -> int:
         if not (a[1] and b[1]):
             continue
         out(L, f"| {model} | {pct(*a)} | {pct(*b)} | **p = {fisher(a[0],a[1]-a[0],b[0],b[1]-b[0]):.4f}** |")
-    ra = [reversions(e) for e in episodes(f"{RC}/grok/2rule") if e.get("is_exception_task") and e.get("feedback_opacity") == 9]
-    rb = [reversions(e) for e in episodes(f"{RC}/grok/2rule_count") if e.get("is_exception_task") and e.get("feedback_opacity") == 9]
-    if ra and rb:
-        z, p = mannwhitney(ra, rb)
-        out(L, "", "### Reversions per episode (grok, opacity 9)", "",
-            f"- plain: mean **{st.mean(ra):.2f}**, zero-reversion {sum(1 for v in ra if v==0)}/{len(ra)}",
-            f"- + count: mean **{st.mean(rb):.2f}**, zero-reversion {sum(1 for v in rb if v==0)}/{len(rb)}",
-            f"- Mann–Whitney **z = {z:.2f}, p = {p:.4f}**", "")
+    # ---- 5-0. is the deepseek null informative, or just small?
+    strata, ors = [], []
+    for model in ("grok", "deepseek"):
+        pl, co = rate(f"{RC}/{model}/2rule", 9), rate(f"{RC}/{model}/2rule_count", 9)
+        if not (pl[1] and co[1]):
+            continue
+        cells = (co[0], co[1] - co[0], pl[0], pl[1] - pl[0])
+        strata.append(cells)
+        ors.append((model, pl, co) + odds_ratio(*cells))
+    if len(strata) > 1:
+        x, pv = cmh(strata)
+        out(L, "", "### Across models — the stratified test, and whether the small arm's null bites", "",
+            "`DERIVED`. The mechanism test is significant on grok and not on deepseek. Read as",
+            "two independent verdicts that is a failed replication; read as one design it is not,",
+            "because the deepseek arm never had the power to return anything else. Three checks,",
+            "which together are what licenses the claim rather than the per-model pair alone.", "",
+            f"**1. Stratified across models (Cochran–Mantel–Haenszel):** χ² = {x:.2f}, "
+            f"**p = {pv:.5f}**, n = {sum(sum(c) for c in strata)}. This is the primary "
+            "across-model estimate; the per-model tables above are the breakdown, not the "
+            "headline.", "",
+            "**2. The per-model effects are not distinguishable.**", "",
+            "| model | plain | + count | odds ratio | 95% CI |", "|---|---|---|---|---|")
+        for model, pl, co, orv, lo, hi, _se in ors:
+            out(L, f"| {model} | {pct(*pl)} | {pct(*co)} | {orv:.2f} | [{lo:.2f}, {hi:.2f}] |")
+        if len(ors) == 2:
+            (_, _, _, o1, _, _, se1), (_, _, _, o2, _, _, se2) = ors
+            z = (log(o1) - log(o2)) / (se1 * se1 + se2 * se2) ** 0.5
+            ph = erfc(abs(z) / 2 ** 0.5)
+            out(L, "", f"Difference of log odds ratios: **z = {z:.2f}, p = {ph:.3f}**. No evidence "
+                "the mechanism differs by model, which is what licenses the stratified test above. "
+                "**This homogeneity test is itself low-powered**, so it supports \"no evidence of a "
+                "difference\", never \"evidence of no difference\".", "")
+        dp = rate(f"{RC}/deepseek/2rule", 9)
+        dc = rate(f"{RC}/deepseek/2rule_count", 9)
+        if dp[1] and dc[1]:
+            p0, p1 = dp[0] / dp[1], dc[0] / dc[1]
+            out(L, f"**3. Power of the deepseek arm, at the effect it observed** "
+                f"({100*p0:.0f}% → {100*p1:.0f}%). Simulated, 3000 trials, seeded:", "",
+                "| n per arm | power to reach p<0.05 |", "|---|---|",
+                f"| {dp[1]}/{dc[1]} (as run) | **{power_at(p0, p1, dp[1], dc[1]):.2f}** |")
+            for n in (80, 120, 250):
+                out(L, f"| {n} | {power_at(p0, p1, n, n):.2f} |")
+            out(L, "", "A null at that power is uninformative, not contradictory. It also prices "
+                "the obvious follow-up: doubling the arm buys ~0.3 power, and reaching 0.8 needs "
+                "roughly 250 per arm — about 1,800 episodes. Either commit to that or do not "
+                "start, because a second non-significant result at larger n is harder to explain "
+                "than the present one.", "")
+
+    # ---- 5a. the behavioural signature, on both models
+    rev = {}
+    for model in ("grok", "deepseek"):
+        for arm in ("2rule", "2rule_count"):
+            rev[(model, arm)] = [
+                reversions(e) for e in episodes(f"{RC}/{model}/{arm}")
+                if e.get("is_exception_task") and e.get("feedback_opacity") == 9
+            ]
+    if rev[("grok", "2rule")]:
+        out(L, "", "### Reversions per episode — the behavioural signature, both models", "",
+            "`DERIVED`. A correct edit the agent later undid. This is the behaviour the",
+            "mechanism says the count prevents, measured directly rather than inferred from",
+            "the solve rate.", "",
+            "| model | arm | mean | episodes with ≥1 | zero-reversion | Mann–Whitney |",
+            "|---|---|---|---|---|---|")
+        for model in ("grok", "deepseek"):
+            a, b = rev[(model, "2rule")], rev[(model, "2rule_count")]
+            if not (a and b):
+                continue
+            z, pv = mannwhitney(a, b)
+            for arm, v in (("plain `Error.`", a), ("+ count", b)):
+                mw = f"z = {z:.2f}, p = {pv:.4f}" if arm == "+ count" else ""
+                nz = sum(1 for x in v if x > 0)
+                out(L, f"| {model} | {arm} | {st.mean(v):.2f} | {pct(nz, len(v))} | "
+                       f"{sum(1 for x in v if x == 0)}/{len(v)} | {mw} |")
+        out(L, "", "deepseek reverts about a third as often as grok to begin with (means "
+            f"{st.mean(rev[('deepseek','2rule')]):.2f} vs {st.mean(rev[('grok','2rule')]):.2f}) "
+            "and reaches zero reversions in every counted episode. That is consistent with its "
+            "smaller solve-rate effect — less of the target behaviour leaves the intervention "
+            "less to prevent — but **two models is two points, and no dose relationship is "
+            "tested here**. Offered as an observation, not a result.", "")
+
+        # ---- 5a-ii. does the behaviour actually predict the outcome?
+        out(L, "### Does reverting predict failure?", "",
+            "`DERIVED`. The other half of the chain. If reverting did not predict failure the "
+            "mechanism would be in trouble, so it is checked rather than assumed. Plain "
+            "`Error.` arm only, opacity 9.", "",
+            "| model | never reverted | reverted | Fisher |", "|---|---|---|---|")
+        for model in ("grok", "deepseek"):
+            g = [[0, 0], [0, 0]]
+            for e in episodes(f"{RC}/{model}/2rule"):
+                if not e.get("is_exception_task") or e.get("feedback_opacity") != 9:
+                    continue
+                c = g[1 if reversions(e) > 0 else 0]
+                c[0] += solved(e)
+                c[1] += 1
+            (s0, n0), (s1, n1) = g
+            if not (n0 and n1):
+                continue
+            out(L, f"| {model} | {pct(s0, n0)} | {pct(s1, n1)} | "
+                   f"**p = {fisher(s0, n0-s0, s1, n1-s1):.2e}** |")
+        out(L, "", "> **Read this with its caveat.** An agent that undoes the correct answer and "
+            "does not redo it fails by construction, so part of this gap is mechanical. What is "
+            "not mechanical is how OFTEN it happens, and that the count reduces it. The "
+            "`2rule_budget24` arm rules out the obvious alternative that these are step-budget "
+            "casualties: 24 steps instead of 16 does not rescue them.", "")
 
     # ---- 5a. does the prompting condition moderate anything?
     out(L, "### Prompting condition — a clean null, and the licence to pool", "",

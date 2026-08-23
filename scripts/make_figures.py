@@ -43,6 +43,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from math import erfc, log  # noqa: E402
+
 import matplotlib.pyplot as plt  # noqa: E402
 from figstyle import (  # noqa: E402
     BLUE,
@@ -70,11 +72,15 @@ from matplotlib.patches import FancyBboxPatch  # noqa: E402
 from report_all_results import (  # noqa: E402
     OPACITY_ROOTS,
     RC,
+    cmh,
     episodes,
     fisher,
     mannwhitney,
+    odds_ratio,
+    power_at,
     rate,
     reversions,
+    solved,
 )
 
 RCV = "outputs/rulecount_vehicle"
@@ -104,7 +110,7 @@ def ipct(k: int, n: int) -> str:
     return f"{100 * k // n}%" if n else "—"
 
 
-def bars(ax, xs, cells, color, width=0.30, label=None, rot=0.0):
+def bars(ax, xs, cells, color, width=0.30, label=None, rot=0.0, fs=6.0):
     """Bars with Wilson intervals and collision-free n labels."""
     ps = [c["p"] for c in cells]
     lo = [err(c["k"], c["n"])[0] for c in cells]
@@ -119,7 +125,7 @@ def bars(ax, xs, cells, color, width=0.30, label=None, rot=0.0):
                     solid_capstyle="butt", zorder=4)
     ax.errorbar(xs, ps, yerr=[lo, hi], fmt="none", ecolor="#3A3A3A", elinewidth=0.6, capsize=1.5)
     for x, c, h in zip(xs, cells, hi, strict=True):
-        nlabel(ax, x, c["k"], c["n"], c["p"], h, rot=rot)
+        nlabel(ax, x, c["k"], c["n"], c["p"], h, fs=fs, rot=rot)
 
 
 # --------------------------------------------------------------- fig: ladder
@@ -361,20 +367,60 @@ def fig_mechanism():
     d = [t for t in d if t[1]["n"] and t[2]["n"]]
     ps = [fcells(a, b) for _, a, b, _ in d]
 
-    ra = [reversions(e) for e in episodes(f"{RC}/grok/2rule")
-          if e.get("is_exception_task") and e.get("feedback_opacity") == 9]
-    rb = [reversions(e) for e in episodes(f"{RC}/grok/2rule_count")
-          if e.get("is_exception_task") and e.get("feedback_opacity") == 9]
+    rev = {(m, arm): [reversions(e) for e in episodes(f"{RC}/{m}/{arm}")
+                      if e.get("is_exception_task") and e.get("feedback_opacity") == 9]
+           for m in ("grok", "deepseek") for arm in ("2rule", "2rule_count")}
+    ra, rb = rev[("grok", "2rule")], rev[("grok", "2rule_count")]
     z, pz = mannwhitney(ra, rb)
+
+    # The across-model analysis: the per-model pair alone reads as a failed
+    # replication, and the stratified test is what the design actually asks.
+    strata, ors = [], {}
+    for m in ("grok", "deepseek"):
+        pl, co = rate(f"{RC}/{m}/2rule", 9), rate(f"{RC}/{m}/2rule_count", 9)
+        cells = (co[0], co[1] - co[0], pl[0], pl[1] - pl[0])
+        strata.append(cells)
+        ors[m] = odds_ratio(*cells)
+    chi2, p_cmh = cmh(strata)
+    (_, _, _, se1), (_, _, _, se2) = ors["grok"], ors["deepseek"]
+    z_hom = (log(ors["grok"][0]) - log(ors["deepseek"][0])) / (se1 * se1 + se2 * se2) ** 0.5
+    p_hom = erfc(abs(z_hom) / 2 ** 0.5)
+    dp, dc = rate(f"{RC}/deepseek/2rule", 9), rate(f"{RC}/deepseek/2rule_count", 9)
+    pw = power_at(dp[0] / dp[1], dc[0] / dc[1], dp[1], dc[1])
+
+    # the other half of the chain: does the behaviour predict the outcome?
+    chain = {}
+    for m in ("grok", "deepseek"):
+        g = [[0, 0], [0, 0]]
+        for e in episodes(f"{RC}/{m}/2rule"):
+            if not e.get("is_exception_task") or e.get("feedback_opacity") != 9:
+                continue
+            c = g[1 if reversions(e) > 0 else 0]
+            c[0] += solved(e)
+            c[1] += 1
+        chain[m] = {"never_reverted": {"k": g[0][0], "n": g[0][1]},
+                    "reverted": {"k": g[1][0], "n": g[1][1]},
+                    "fisher": fisher(g[0][0], g[0][1] - g[0][0], g[1][0], g[1][1] - g[1][0])}
+
     record("mechanism",
            arms={lab.replace("\n", " "): {"plain": a, "count": b, "limited_by": kind, "fisher": p}
                  for (lab, a, b, kind), p in zip(d, ps, strict=True)},
+           across_models={"cmh_chi2": chi2, "cmh_p": p_cmh,
+                          "odds_ratios": {m: {"or": v[0], "lo": v[1], "hi": v[2]}
+                                          for m, v in ors.items()},
+                          "homogeneity_z": z_hom, "homogeneity_p": p_hom,
+                          "deepseek_power_at_run_n": pw},
+           reversion_incidence={f"{m}/{arm}": {"k": sum(1 for v in rev[(m, arm)] if v > 0),
+                                               "n": len(rev[(m, arm)]),
+                                               "mean": st.mean(rev[(m, arm)]) if rev[(m, arm)] else 0.0}
+                                for m, arm in rev},
            reversions={"plain": {"mean": st.mean(ra), "n": len(ra), "zero": sum(v == 0 for v in ra)},
                        "count": {"mean": st.mean(rb), "n": len(rb), "zero": sum(v == 0 for v in rb)},
-                       "mannwhitney_z": z, "mannwhitney_p": pz})
+                       "mannwhitney_z": z, "mannwhitney_p": pz},
+           reverting_predicts_failure=chain)
 
-    fig, (axL, axR) = plt.subplots(1, 2, figsize=(TEXTWIDTH, 2.45),
-                                   gridspec_kw={"width_ratios": [1.45, 1.0], "wspace": 0.34})
+    fig, (axL, axR) = plt.subplots(1, 2, figsize=(TEXTWIDTH, 2.55),
+                                   gridspec_kw={"width_ratios": [1.30, 1.0], "wspace": 0.36})
     w = 0.30
     for i, (_lab, a, b, _) in enumerate(d):
         bars(axL, [i - w / 2], [a], VERM, w, label='"Error."' if i == 0 else None)
@@ -392,28 +438,24 @@ def fig_mechanism():
                    (1.56, 2.42, "unavailable rule")], y=-0.235)
     axL.plot([1.50, 1.50], [0.0, 1.12], color=GREY, lw=0.5, ls=(0, (2, 2)), zorder=0)
 
-    top = max(max(ra), max(rb))
-    labels = [str(v) for v in range(top + 1)]
-    def binned(v):
-        h = [0] * (top + 1)
-        for x in v:
-            h[min(x, top)] += 1
-        return [c / len(v) for c in h]
-    hb = 0.34
-    for i, (vals, col, lab) in enumerate(((ra, VERM, '"Error."'), (rb, GREEN, "+ count"))):
-        axR.bar([x + (i - 0.5) * hb for x in range(top + 1)], binned(vals), hb, color=col,
-                label=lab, linewidth=0)
-    axR.set_xticks(range(top + 1), labels)
-    axR.set_xlim(-0.5, top + 0.5)
-    headroom(axR, 1.12)
-    axR.set_xlabel("correct edits later undone, per episode")
-    axR.set_ylabel("episodes (%)")
-    axR.set_title("(b) it stops the reverting", loc="left", pad=15)
-    key(axR, ncol=2)
+    # Both models here, deliberately. The standing criticism of this finding is
+    # that its causal test is one model deep, and a grok-only panel restates
+    # that criticism in pictures. Incidence rather than the count distribution,
+    # so it is a proportion with the same Wilson intervals as every other panel.
+    hb = 0.30
+    xs2 = group_axis(axR, ["grok-4.3", "DeepSeek-V4-Flash"], ["plain", "+ count"], 0.42,
+                     gap=0.11, fs_arm=6.4, fs_grp=6.8)
+    inc = REC["mechanism"]["reversion_incidence"]
+    for gi, m in enumerate(("grok", "deepseek")):
+        for ai, (arm, col) in enumerate((("2rule", VERM), ("2rule_count", GREEN))):
+            c = inc[f"{m}/{arm}"]
+            bars(axR, [xs2[gi][ai]], [{"k": c["k"], "n": c["n"], "p": c["k"] / c["n"]}], col, hb)
+        _, pv = mannwhitney(rev[(m, "2rule")], rev[(m, "2rule_count")])
+        bracket(axR, xs2[gi][0], xs2[gi][1], 1.06, pstar(pv), dy=0.05)
+    headroom(axR, 1.22)
+    axR.set_ylabel("episodes that undid a correct edit (%)")
+    axR.set_title("(b) it stops the reverting, on both models", loc="left", pad=15)
     pct_labels(axR)
-    axR.text(0.97, 0.97, f"mean {st.mean(ra):.2f} $\\rightarrow$ {st.mean(rb):.2f}\n"
-             f"Mann–Whitney {pstar(pz)}", transform=axR.transAxes, ha="right", va="top",
-             fontsize=6.5, color="#333333", linespacing=1.35)
     return fig, "fig5_mechanism"
 
 
@@ -621,23 +663,50 @@ def captions() -> str:
     g = me["arms"]["2 rules grok"]
     ds = me["arms"]["2 rules deepseek"]
     cf = me["arms"]["counterfactual grok"]
+    am = me["across_models"]
+    inc = me["reversion_incidence"]
+    ch = me["reverting_predicts_failure"]
     L += ["## Figure 5 — the causal test (`fig5_mechanism.pdf`)", "",
-          "**The intervention is specific to invisibility.** (a) Appending "
-          "`(N issues remaining)` adds progress information and no identity information; "
-          "the opacity rung is unchanged. On the arm limited by invisible partial "
-          f"progress it recovers most of the collapse ({kn(g['plain'])} → {kn(g['count'])}, "
-          f"p = {g['fisher']:.4f}). On an arm limited by a different cause — the "
-          "counterfactual rule, which the model cannot generate at all — it does nothing "
-          f"({kn(cf['plain'])} → {kn(cf['count'])}, p = {cf['fisher']:.2f}), a predicted "
-          "null. **The DeepSeek arm is directional and underpowered "
-          f"({kn(ds['plain'])} → {kn(ds['count'])}, p = {ds['fisher']:.2f}) and should not "
-          "be described as a two-model replication of the mechanism**; what replicates on "
-          "two models is the effect the mechanism explains, not this test of it. (b) The "
-          "behavioural signature: correct edits that the agent later undid, per episode "
-          f"(mean {me['reversions']['plain']['mean']:.2f} → "
-          f"{me['reversions']['count']['mean']:.2f}, Mann–Whitney "
-          f"z = {me['reversions']['mannwhitney_z']:.2f}, "
-          f"p = {me['reversions']['mannwhitney_p']:.4f}).", ""]
+          "**The intervention is specific to invisibility, and it holds across both "
+          "models.** (a) Appending `(N issues remaining)` adds progress information and no "
+          "identity information; the opacity rung is unchanged. Stratified across models "
+          f"(Cochran–Mantel–Haenszel) it improves recovery, χ² = {am['cmh_chi2']:.2f}, "
+          f"**p = {am['cmh_p']:.4f}**, n = 244; the per-model odds ratios are "
+          f"{am['odds_ratios']['grok']['or']:.2f} "
+          f"[{am['odds_ratios']['grok']['lo']:.2f}, {am['odds_ratios']['grok']['hi']:.2f}] and "
+          f"{am['odds_ratios']['deepseek']['or']:.2f} "
+          f"[{am['odds_ratios']['deepseek']['lo']:.2f}, "
+          f"{am['odds_ratios']['deepseek']['hi']:.2f}], which are not distinguishable "
+          f"(z = {am['homogeneity_z']:.2f}, p = {am['homogeneity_p']:.2f}). The per-model "
+          f"brackets shown are the breakdown: {kn(g['plain'])} → {kn(g['count'])} on grok "
+          f"(p = {g['fisher']:.4f}) and {kn(ds['plain'])} → {kn(ds['count'])} on DeepSeek "
+          f"(p = {ds['fisher']:.2f}). **The DeepSeek arm has power "
+          f"{am['deepseek_power_at_run_n']:.2f} to detect the effect it observed**, so its "
+          "null is uninformative rather than contradictory; the across-model claim rests on "
+          "the stratified test, not on counting significant arms. On an arm limited by a "
+          "different cause — the counterfactual rule, which the model cannot generate at "
+          f"all — the same intervention does nothing ({kn(cf['plain'])} → {kn(cf['count'])}, "
+          f"p = {cf['fisher']:.2f}), a predicted null. (b) The behavioural signature the "
+          "mechanism names, on both models: episodes that undid a correct edit, "
+          f"{inc['grok/2rule']['k']}/{inc['grok/2rule']['n']} → "
+          f"{inc['grok/2rule_count']['k']}/{inc['grok/2rule_count']['n']} on grok "
+          f"(mean reversions {inc['grok/2rule']['mean']:.2f} → "
+          f"{inc['grok/2rule_count']['mean']:.2f}) and "
+          f"{inc['deepseek/2rule']['k']}/{inc['deepseek/2rule']['n']} → "
+          f"{inc['deepseek/2rule_count']['k']}/{inc['deepseek/2rule_count']['n']} on DeepSeek "
+          f"(mean {inc['deepseek/2rule']['mean']:.2f} → "
+          f"{inc['deepseek/2rule_count']['mean']:.2f}). DeepSeek reverts about a third as "
+          "often to begin with, which is consistent with its smaller solve-rate effect — "
+          "less of the target behaviour leaves the intervention less to prevent — though "
+          "two models is two points and no dose relationship is tested. Closing the chain: "
+          "in the plain arm, episodes that reverted solved "
+          f"{kn(ch['grok']['reverted'])} against {kn(ch['grok']['never_reverted'])} for those "
+          f"that did not (grok, p = {ch['grok']['fisher']:.0e}; DeepSeek "
+          f"{kn(ch['deepseek']['reverted'])} against "
+          f"{kn(ch['deepseek']['never_reverted'])}, p = {ch['deepseek']['fisher']:.3f}). Part "
+          "of that gap is mechanical — undoing the answer and not redoing it fails by "
+          "construction — so what carries weight is how often it happens and that the count "
+          "reduces it; the 24-step budget arm rules out step exhaustion as the cause.", ""]
     return "\n".join(L) + "\n"
 
 

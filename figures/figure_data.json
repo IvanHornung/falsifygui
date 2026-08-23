@@ -243,6 +243,25 @@
     }
   },
   "mechanism": {
+    "across_models": {
+      "cmh_chi2": 9.930887242681571,
+      "cmh_p": 0.0016252817322080944,
+      "deepseek_power_at_run_n": 0.196,
+      "homogeneity_p": 0.27126558043188903,
+      "homogeneity_z": 1.100152734418224,
+      "odds_ratios": {
+        "deepseek": {
+          "hi": 4.08273533565681,
+          "lo": 0.7042426360055681,
+          "or": 1.6956521739130435
+        },
+        "grok": {
+          "hi": 6.549540644776861,
+          "lo": 1.566302078667914,
+          "or": 3.2028985507246377
+        }
+      }
+    },
     "arms": {
       "2 rules deepseek": {
         "count": {
@@ -299,6 +318,28 @@
         }
       }
     },
+    "reversion_incidence": {
+      "deepseek/2rule": {
+        "k": 6,
+        "mean": 0.36363636363636365,
+        "n": 44
+      },
+      "deepseek/2rule_count": {
+        "k": 0,
+        "mean": 0,
+        "n": 40
+      },
+      "grok/2rule": {
+        "k": 31,
+        "mean": 1.1,
+        "n": 80
+      },
+      "grok/2rule_count": {
+        "k": 11,
+        "mean": 0.3,
+        "n": 80
+      }
+    },
     "reversions": {
       "count": {
         "mean": 0.3,
@@ -311,6 +352,30 @@
         "mean": 1.1,
         "n": 80,
         "zero": 49
+      }
+    },
+    "reverting_predicts_failure": {
+      "deepseek": {
+        "fisher": 0.007687151192539735,
+        "never_reverted": {
+          "k": 23,
+          "n": 38
+        },
+        "reverted": {
+          "k": 0,
+          "n": 6
+        }
+      },
+      "grok": {
+        "fisher": 2.027672911089971e-14,
+        "never_reverted": {
+          "k": 46,
+          "n": 49
+        },
+        "reverted": {
+          "k": 0,
+          "n": 31
+        }
       }
     }
   },
