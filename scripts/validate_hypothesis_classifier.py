@@ -240,7 +240,7 @@ def load_statements(roots: list[tuple[str, str]]) -> list[dict]:
                             {
                                 "statement": s,
                                 "model": label,
-                                "condition": ep["condition"],
+                                "condition": ep.get("prompt_strategy") or ep.get("condition"),
                                 "keyword_category": cat,
                                 "keyword_correct": is_category_correct(cat, True),
                             }

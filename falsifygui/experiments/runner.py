@@ -41,12 +41,14 @@ from .config import AgentConfig, ExperimentConfig
 from .seeds import resolve_task_order
 
 
-def build_agent(agent_config: AgentConfig, condition: str, env_spec: EnvironmentSpec):
+def build_agent(agent_config: AgentConfig, prompt_strategy: str, env_spec: EnvironmentSpec):
     if agent_config.type == "scripted":
         return env_spec.build_scripted_agent()
     if agent_config.type == "llm":
         return LLMAgent(
-            condition=condition, model_name=agent_config.model_name, temperature=agent_config.temperature
+            prompt_strategy=prompt_strategy,
+            model_name=agent_config.model_name,
+            temperature=agent_config.temperature,
         )
     raise ValueError(f"unknown agent type {agent_config.type!r}")
 
@@ -97,7 +99,7 @@ def run_experiment(config: ExperimentConfig) -> Path:
     task_instances = env_spec.get_task_instances()
     task_order = resolve_task_order(config.tasks.order, config.tasks.order_mode, config.seed)
 
-    agent = build_agent(config.agent, config.condition, env_spec)
+    agent = build_agent(config.agent, config.prompt_strategy, env_spec)
     action_set = build_action_set()
     run_id = f"{config.experiment_name}-seed{config.seed}"
 
@@ -129,7 +131,7 @@ def run_experiment(config: ExperimentConfig) -> Path:
                             run_id=run_id,
                             episode_id=episode_record.episode_id,
                             task_id=task_id,
-                            condition=config.condition,
+                            prompt_strategy=config.prompt_strategy,
                             step_index=step.step_index,
                             hypothesis=hyp,
                         )
@@ -277,7 +279,7 @@ def _run_episode(
         run_id=run_id,
         episode_id=episode_id,
         task_id=task_id,
-        condition=config.condition,
+        prompt_strategy=config.prompt_strategy,
         agent_type=config.agent.type,
         seed=config.seed,
         feedback_level=config.environment.feedback_level,
@@ -370,6 +372,10 @@ def _build_run_manifest(
         "agent_type": config.agent.type,
         "model_name": config.agent.model_name,
         "temperature": config.agent.temperature,
-        "condition": config.condition,
+        "prompt_strategy": config.prompt_strategy,
+        # legacy duplicate -- read by pre-rename tooling (e.g.
+        # scripts/build_combined_summary.py in the wild); drop after the
+        # group has migrated.
+        "condition": config.prompt_strategy,
         "memory_mode": config.memory_mode,
     }

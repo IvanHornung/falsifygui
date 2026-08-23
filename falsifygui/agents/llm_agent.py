@@ -315,12 +315,18 @@ class LLMAgent:
 
     def __init__(
         self,
-        condition: str,
+        prompt_strategy: str | None = None,
         client: LLMClient | None = None,
         model_name: str | None = None,
         temperature: float = 0.0,
+        *,
+        condition: str | None = None,  # legacy spelling of prompt_strategy
     ) -> None:
-        self.condition = condition
+        if prompt_strategy is None:
+            prompt_strategy = condition
+        if prompt_strategy is None:
+            raise TypeError("LLMAgent requires prompt_strategy (or legacy condition=)")
+        self.prompt_strategy = prompt_strategy
         self._client = client or OpenAICompatibleClient(model_name=model_name, temperature=temperature)
         self._messages: list[dict] = []
         self._hypotheses_seen: list[HypothesisRecord] = []
@@ -334,7 +340,7 @@ class LLMAgent:
         self._recent_resubmit_bid_sets: list[frozenset[str]] = []
 
     def reset(self, task: TaskSpec) -> None:
-        system_prompt = get_system_prompt(self.condition) + "\n\n" + _DECISION_SCHEMA_HINT
+        system_prompt = get_system_prompt(self.prompt_strategy) + "\n\n" + _DECISION_SCHEMA_HINT
         self._messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"Task: {task.goal}\n\nYou have at most {task.max_steps} actions."},
@@ -360,7 +366,7 @@ class LLMAgent:
         transcript" -- a stuck earlier task can burn enough turns to evict
         the messages that established a hypothesis from
         _truncate_history's window before a later task even starts. This
-        applies regardless of self.condition: memory carryover is a
+        applies regardless of self.prompt_strategy: memory carryover is a
         property of memory_mode, not of the falsification-prompting
         condition, so the two stay orthogonal and can be crossed later
         (memory on/off x falsification on/off)."""
@@ -457,7 +463,7 @@ class LLMAgent:
             steps_taken=self._steps,
             final_hypotheses=self._hypotheses_seen[-3:],
             gave_up=self._gave_up,
-            extra={"condition": self.condition},
+            extra={"prompt_strategy": self.prompt_strategy},
         )
 
     @staticmethod

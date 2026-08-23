@@ -2,7 +2,7 @@
 
 Mirrors the structure in the README's example configs. `--set key=value`
 CLI overrides (dotted paths) are applied on top of the loaded YAML before
-validation, so `condition` or `agent.max_steps` etc. can be tweaked per run
+validation, so `prompt_strategy` or `agent.max_steps` etc. can be tweaked per run
 without editing the file.
 """
 
@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 
 class EnvironmentConfig(BaseModel):
@@ -53,9 +53,16 @@ class EvaluationConfig(BaseModel):
     terminate_on_success: bool = True
 
 
+LEGACY_STRATEGY_VALUES = {"standard": "baseline", "falsification": "counterexample"}
+
+
 class ExperimentConfig(BaseModel):
     experiment_name: str
-    condition: Literal["standard", "falsification"]
+    # Canonical name for the manipulated variable. The legacy spelling --
+    # `condition: standard | falsification` -- is still accepted (key and
+    # values) so every shipped config and sweep script keeps working; it is
+    # normalized here so nothing downstream ever sees the old vocabulary.
+    prompt_strategy: Literal["baseline", "counterexample"]
     seed: int = 42
     memory_mode: Literal["persistent", "reset_each_task"] = "persistent"
 
@@ -64,6 +71,20 @@ class ExperimentConfig(BaseModel):
     agent: AgentConfig = AgentConfig()
     logging: LoggingConfig
     evaluation: EvaluationConfig = EvaluationConfig()
+
+    @model_validator(mode="before")
+    @classmethod
+    def _accept_legacy_condition(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        if "prompt_strategy" not in data and "condition" in data:
+            data["prompt_strategy"] = data.pop("condition")
+        data.pop("condition", None)  # both given: canonical wins
+        value = data.get("prompt_strategy")
+        if isinstance(value, str):
+            data["prompt_strategy"] = LEGACY_STRATEGY_VALUES.get(value, value)
+        return data
 
 
 def _set_dotted(data: dict, dotted_key: str, value: Any) -> None:

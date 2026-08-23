@@ -66,9 +66,13 @@ hypotheses about any interface rules relevant to this task.
 """
 
 
-def get_system_prompt(condition: str) -> str:
-    if condition == "standard":
+def get_system_prompt(prompt_strategy: str) -> str:
+    # Legacy vocabulary accepted so pre-rename callers and configs keep working.
+    condition = {"standard": "baseline", "falsification": "counterexample"}.get(
+        prompt_strategy, prompt_strategy
+    )
+    if condition == "baseline":
         return STANDARD_SYSTEM_PROMPT
-    if condition == "falsification":
+    if condition == "counterexample":
         return FALSIFICATION_SYSTEM_PROMPT
-    raise ValueError(f"unknown prompting condition {condition!r}")
+    raise ValueError(f"unknown prompt_strategy {prompt_strategy!r}")

@@ -10,7 +10,7 @@ signal is treated as ground truth).
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 from falsifygui.agents.base import HypothesisRecord
 from falsifygui.environments.form_rules.schemas import EvaluationResult
@@ -44,7 +44,9 @@ class HypothesisLogEntry(BaseModel):
     run_id: str
     episode_id: str
     task_id: str
-    condition: str
+    prompt_strategy: str = Field(
+        validation_alias=AliasChoices("prompt_strategy", "condition")
+    )
     step_index: int
     hypothesis: HypothesisRecord
 
@@ -53,7 +55,9 @@ class EpisodeRecord(BaseModel):
     run_id: str
     episode_id: str
     task_id: str
-    condition: str
+    prompt_strategy: str = Field(
+        validation_alias=AliasChoices("prompt_strategy", "condition")
+    )
     agent_type: str
     seed: int
     feedback_level: str

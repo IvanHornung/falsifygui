@@ -20,13 +20,13 @@ def success_rate_breakdown(episodes_df: pd.DataFrame) -> dict:
     out: dict = {"overall": success_rate(episodes_df)}
     for is_exception, label in ((False, "normal_tasks"), (True, "exception_tasks")):
         out[label] = success_rate(episodes_df[episodes_df["is_exception_task"] == is_exception])
-    for condition, sub in episodes_df.groupby("condition"):
-        out[f"condition_{condition}"] = success_rate(sub)
+    for strategy, sub in episodes_df.groupby("prompt_strategy"):
+        out[f"prompt_strategy_{strategy}"] = success_rate(sub)
     return out
 
 
 def _column_rate_breakdown(episodes_df: pd.DataFrame, column: str) -> dict:
-    """Same overall/normal-vs-exception/per-condition breakdown shape as
+    """Same overall/normal-vs-exception/per-strategy breakdown shape as
     `success_rate_breakdown`, generalized to any boolean column -- used for
     both `gave_up_rate` and `failure_not_gave_up_rate` so the two failure
     modes are reported with identical structure and are directly comparable
@@ -40,8 +40,8 @@ def _column_rate_breakdown(episodes_df: pd.DataFrame, column: str) -> dict:
     out: dict = {"overall": _rate(episodes_df)}
     for is_exception, label in ((False, "normal_tasks"), (True, "exception_tasks")):
         out[label] = _rate(episodes_df[episodes_df["is_exception_task"] == is_exception])
-    for condition, sub in episodes_df.groupby("condition"):
-        out[f"condition_{condition}"] = _rate(sub)
+    for strategy, sub in episodes_df.groupby("prompt_strategy"):
+        out[f"prompt_strategy_{strategy}"] = _rate(sub)
     return out
 
 
