@@ -43,6 +43,11 @@ class AgentConfig(BaseModel):
     # and sweep scripts run unchanged.
     model_name: str | None = None
     max_steps: int = 14
+    # Ask the LLM agent to also state each hypothesis as a machine-checkable
+    # rulebook (scored deterministically by falsifygui.scoring -- see
+    # `falsifygui score-rulebooks`). Off by default: the extra schema text in
+    # the system prompt is a treatment change, not just instrumentation.
+    request_rulebook: bool = False
     # 0.0 matches every prior experiment in this repo (deterministic decoding).
     # A nonzero value is what makes repeat runs an actual sample instead of a
     # repeat of the same single trajectory -- see the replicate-based reports.

@@ -55,6 +55,14 @@ def main(argv: list[str] | None = None) -> int:
     eval_parser.add_argument("--input", required=True)
     eval_parser.add_argument("--confidence-bins", type=int, default=10)
 
+    score_parser = sub.add_parser(
+        "score-rulebooks",
+        help="Deterministically score the rulebooks agents stated in a run "
+        "(requires the run to have used agent.request_rulebook: true).",
+    )
+    score_parser.add_argument("--input", required=True, help="Run output directory.")
+    score_parser.add_argument("--env", default="form_rules", help="Environment adapter to score against.")
+
     sub.add_parser("smoke-test", help="Run the end-to-end smoke test.")
 
     args = parser.parse_args(argv)
@@ -65,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
         _cmd_run(args)
     elif args.command == "evaluate":
         _cmd_evaluate(args)
+    elif args.command == "score-rulebooks":
+        _cmd_score_rulebooks(args)
     elif args.command == "smoke-test":
         _cmd_smoke_test()
     return 0
@@ -92,6 +102,15 @@ def _cmd_run(args: argparse.Namespace) -> None:
     else:
         output_dir = run_experiment(config)
     print(f"Run complete. Outputs written to {output_dir}")
+
+
+def _cmd_score_rulebooks(args: argparse.Namespace) -> None:
+    from falsifygui.scoring.episodes import score_run
+
+    summary = score_run(args.input, environment=args.env)
+    concise = {k: v for k, v in summary.items() if k != "per_episode"}
+    print(json.dumps(concise, indent=2))
+    print(f"Full per-episode detail: {Path(args.input) / 'rule_scores.json'}")
 
 
 def _cmd_evaluate(args: argparse.Namespace) -> None:

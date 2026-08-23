@@ -226,6 +226,20 @@ should test it -- normally by submitting the form again -- not repeat the
 same edit.
 """
 
+_RULEBOOK_SCHEMA_HINT = """\
+
+Additionally, for each hypothesis include a "rulebook" field: your rule as a
+machine-checkable object, or null if you cannot state it precisely yet.
+Format:
+  {"rules": [{"if": [{"field": "<form field name>", "op": "==", "value": <value>}, ...],
+              "then": "success" | "fail"}, ...],
+   "default": "success" | "fail"}
+Rules are checked in order; the first whose "if" conditions all hold decides
+the outcome; "default" applies when none match. Use the form's own field
+names. Ops: ==, !=, <, <=, >, >=, in, not in. Express "field must be blank"
+as {"field": ..., "op": "==", "value": ""} and disjunction as multiple rules.
+"""
+
 _STUCK_NUDGE = (
     "\nNote: the page is identical to your previous turn and your last "
     "action produced no error. Repeating it again will not help -- you "
@@ -344,12 +358,14 @@ class LLMAgent:
         temperature: float = 0.0,
         *,
         condition: str | None = None,  # legacy spelling of prompt_strategy
+        request_rulebook: bool = False,
     ) -> None:
         if prompt_strategy is None:
             prompt_strategy = condition
         if prompt_strategy is None:
             raise TypeError("LLMAgent requires prompt_strategy (or legacy condition=)")
         self.prompt_strategy = prompt_strategy
+        self.request_rulebook = request_rulebook
         self._client = client or OpenAICompatibleClient(model_name=model_name, temperature=temperature)
         self._messages: list[dict] = []
         self._hypotheses_seen: list[HypothesisRecord] = []
@@ -364,6 +380,8 @@ class LLMAgent:
 
     def reset(self, task: TaskSpec) -> None:
         system_prompt = get_system_prompt(self.prompt_strategy) + "\n\n" + _DECISION_SCHEMA_HINT
+        if self.request_rulebook:
+            system_prompt += _RULEBOOK_SCHEMA_HINT
         self._messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"Task: {task.goal}\n\nYou have at most {task.max_steps} actions."},

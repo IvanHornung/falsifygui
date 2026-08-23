@@ -43,6 +43,13 @@ class HypothesisRecord(BaseModel):
     evidence_against: list[str] = Field(default_factory=list)
     scope_conditions: list[str] = Field(default_factory=list)
     proposed_test: str | None = None
+    # Optional machine-checkable form of `statement`, in the scoring DSL
+    # (falsifygui.scoring.rulebook). Only requested from the model when
+    # agent.request_rulebook is on -- the extra schema text is a treatment
+    # change, so it must never appear mid-experiment by default. Stored
+    # verbatim, malformed or not: fidelity here, validation at scoring time,
+    # so a bad rulebook is scored as absent rather than silently dropped.
+    rulebook: dict[str, Any] | None = None
 
 
 _BID_FIRST_ARG_FUNCTIONS = {

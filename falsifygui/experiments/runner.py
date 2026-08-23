@@ -51,13 +51,18 @@ def build_agent(agent_config: AgentConfig, prompt_strategy: str, env_spec: Envir
             # The agent never reads the environment.
             model_config = resolve_model(agent_config.model)
             client = build_client(model_config, temperature=agent_config.temperature)
-            return LLMAgent(prompt_strategy=prompt_strategy, client=client)
+            return LLMAgent(
+                prompt_strategy=prompt_strategy,
+                client=client,
+                request_rulebook=agent_config.request_rulebook,
+            )
         # Legacy path: agent constructs its own client via the historical
         # env-fallback chain.
         return LLMAgent(
             prompt_strategy=prompt_strategy,
             model_name=agent_config.model_name,
             temperature=agent_config.temperature if agent_config.temperature is not None else 0.0,
+            request_rulebook=agent_config.request_rulebook,
         )
     raise ValueError(f"unknown agent type {agent_config.type!r}")
 
