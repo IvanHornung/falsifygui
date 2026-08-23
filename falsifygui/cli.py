@@ -62,12 +62,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     play_parser.add_argument("--env", default="form_rules")
     play_parser.add_argument("--task", required=True)
-    play_parser.add_argument("--participant", required=True, help="Stable id for the person playing.")
-    play_parser.add_argument("--opacity", type=int, default=None, help="feedback_opacity 0-9; omit for feedback_level.")
+    play_parser.add_argument(
+        "--participant", required=True, help="Stable id for the person playing."
+    )
+    play_parser.add_argument(
+        "--opacity", type=int, default=None, help="feedback_opacity 0-9; omit for feedback_level."
+    )
     play_parser.add_argument("--feedback-level", default="moderate")
     play_parser.add_argument("--base-url", default=None)
     play_parser.add_argument("--output-dir", default="outputs/human_baseline")
-    play_parser.add_argument("--no-open", action="store_true", help="Print the URL instead of opening a browser.")
+    play_parser.add_argument(
+        "--no-open", action="store_true", help="Print the URL instead of opening a browser."
+    )
 
     score_parser = sub.add_parser(
         "score-rulebooks",
