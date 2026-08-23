@@ -10,7 +10,20 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPORT = ["python", "scripts/report_all_results.py"]
+
+# The generator recomputes every figure from outputs/, which is local sweep
+# data deliberately not in git. On a machine without it (fresh clone, CI,
+# anyone but the sweep runner) the report is legitimately empty, so these
+# tests guard the generator only where the data lives.
+if not Path("outputs/isolation1_vehicle_opacity_sweep").exists():
+    pytest.skip(
+        "sweep outputs not present on this machine; RESULTS.md generator "
+        "tests only run where the data lives",
+        allow_module_level=True,
+    )
 
 
 def _render() -> str:
