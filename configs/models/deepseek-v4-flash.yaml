@@ -1,0 +1,10 @@
+# debugging and general runs (decided 2026-08-21)
+# Endpoint taken from the sweep scripts in use on 2026-08-21 (Azure:
+# deployment name is the request model string; base_url host differs per
+# deployment family on this resource).
+name: deepseek-v4-flash
+model: DeepSeek-V4-Flash
+base_url: https://ivanhor2003-6937-resource.openai.azure.com/openai/v1
+api_key_env: OPENAI_API_KEY
+temperature: 0.0
+response_format: json_object

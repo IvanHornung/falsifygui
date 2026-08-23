@@ -71,7 +71,18 @@ class LLMClient(Protocol):
 class OpenAICompatibleClient:
     """Thin wrapper around the `openai` SDK, requesting a JSON-object reply."""
 
-    def __init__(self, model_name: str | None = None, temperature: float = 0.0) -> None:
+    def __init__(
+        self,
+        model_name: str | None = None,
+        temperature: float = 0.0,
+        *,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        api_version: str | None = None,
+    ) -> None:
+        """Explicit `api_key`/`base_url`/`api_version` (the falsifygui.models
+        path) bypass every environment read below. The env-reading branches
+        are the legacy path and keep their exact historical behavior."""
         try:
             import openai
         except ImportError as exc:  # pragma: no cover - exercised only without the optional dep
@@ -80,10 +91,13 @@ class OpenAICompatibleClient:
                 "Install it with: pip install 'falsifygui[llm]'"
             ) from exc
 
-        base_url = os.environ.get("OPENAI_BASE_URL")
+        explicit = api_key is not None
+        if base_url is None and not explicit:
+            base_url = os.environ.get("OPENAI_BASE_URL")
         # Detect Azure OpenAI (api type or openai.azure.com in base_url)
-        api_type = os.environ.get("OPENAI_API_TYPE")
-        api_version = os.environ.get("OPENAI_API_VERSION")
+        api_type = None if explicit else os.environ.get("OPENAI_API_TYPE")
+        if api_version is None and not explicit:
+            api_version = os.environ.get("OPENAI_API_VERSION")
         is_azure = api_type == "azure" or (base_url and "openai.azure.com" in base_url)
 
         # GEMINI_API_KEY and OPENAI_API_KEY can both be set at once (one per
@@ -93,11 +107,12 @@ class OpenAICompatibleClient:
         # AuthenticationError, not an obviously-wrong-key error. Azure always
         # needs its own subscription key; only the non-Azure (OpenAI-
         # compatible, e.g. Gemini) path falls back across both.
-        api_key = (
-            os.environ.get("OPENAI_API_KEY")
-            if is_azure
-            else (os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY"))
-        )
+        if not explicit:
+            api_key = (
+                os.environ.get("OPENAI_API_KEY")
+                if is_azure
+                else (os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY"))
+            )
         if not api_key:
             raise RuntimeError(
                 "No LLM API key set. Set GEMINI_API_KEY or OPENAI_API_KEY if you want to use the LLM agent."
@@ -118,8 +133,16 @@ class OpenAICompatibleClient:
         else:
             # Use standard OpenAI for other providers
             self._client = openai.OpenAI(api_key=api_key, base_url=base_url)
-        # Default to Gemini model unless overridden
-        self.model_name = model_name or os.environ.get("MODEL_NAME", "gemini-3.6-flash")
+        if explicit:
+            if not model_name:
+                raise RuntimeError("explicit client construction requires a model name")
+            self.model_name = model_name
+        else:
+            # Legacy env fallback chain, gemini default included. Kept only
+            # for pre-ModelConfig invocations; falsifygui.models never lands
+            # here. The runner logs the *resolved* name either way, so even a
+            # fallback-picked model is recorded in the run manifest.
+            self.model_name = model_name or os.environ.get("MODEL_NAME", "gemini-3.6-flash")
         self.temperature = temperature
 
     def complete(self, messages: list[dict]) -> str:

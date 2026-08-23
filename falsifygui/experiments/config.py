@@ -33,12 +33,21 @@ class TasksConfig(BaseModel):
 
 class AgentConfig(BaseModel):
     type: Literal["scripted", "llm"] = "scripted"
+    # Canonical model selection: a preset name from configs/models/ (e.g.
+    # "grok-4.3"), or a mapping ({preset: ..., temperature: ...} or a fully
+    # inline definition). Resolved by falsifygui.models.resolve_model; no
+    # environment fallback, no silent default.
+    model: str | dict[str, Any] | None = None
+    # Legacy path (model is None): raw request-model string, resolved by the
+    # client's historical env-fallback chain. Kept so pre-ModelConfig configs
+    # and sweep scripts run unchanged.
     model_name: str | None = None
     max_steps: int = 14
     # 0.0 matches every prior experiment in this repo (deterministic decoding).
     # A nonzero value is what makes repeat runs an actual sample instead of a
     # repeat of the same single trajectory -- see the replicate-based reports.
-    temperature: float = 0.0
+    # None = defer to the model preset's own temperature (new path only).
+    temperature: float | None = 0.0
 
 
 class LoggingConfig(BaseModel):
