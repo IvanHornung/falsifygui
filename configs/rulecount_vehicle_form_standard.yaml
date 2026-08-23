@@ -1,0 +1,53 @@
+experiment_name: rulecount_vehicle_form_standard
+condition: standard
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: vehicle_form
+  base_url: http://127.0.0.1:8880
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+# Rule-COUNT manipulation, vehicle_form port. Run with
+# FALSIFYGUI_VEHICLE_FORM_TASKS pointed at configs/vehicle_form_tasks_1rule.yaml
+# (control) or ..._2rule.yaml (treatment) -- see those files for the design.
+#
+# Exists because the rule-count result currently lives in a single environment
+# while the availability result has three plus a minimal pair. Opacity is swept
+# over {0,9}: opacity 0 separates "two rules is simply harder" from "partial
+# progress is invisible", since there the environment names one violation at a
+# time and should walk an agent through both rules.
+tasks:
+  order_mode: fixed
+  order:
+    - vehicle_renewal_001
+    - vehicle_transfer_001
+    - vehicle_renewal_002
+    - vehicle_new_001
+    - vehicle_imported_001
+
+agent:
+  type: llm
+  model_name: gemini-3.6-flash
+  max_steps: 14
+  temperature: 0.0 # overridden per run via --set agent.temperature=N
+
+logging:
+  output_dir: outputs/rulecount_vehicle/standard # overridden per run
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true
+
+# memory_mode: persistent is deliberate here too -- see the falsification
+# config's comment block for the full reasoning (fresh memory would delete
+# the overgeneralization phenomenon this benchmark studies). Independence
+# comes from the 5 replicate runs (repeat_0..4), each a separate process
+# invocation with a fresh agent -- aggregate within each replicate run
+# first, then average across replicates; do not pool within-run tasks as
+# independent draws.

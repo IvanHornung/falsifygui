@@ -1,0 +1,62 @@
+experiment_name: rulecount_vehicle_form_falsification
+condition: falsification
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: vehicle_form
+  base_url: http://127.0.0.1:8880
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+# Rule-COUNT manipulation, vehicle_form port. Run with
+# FALSIFYGUI_VEHICLE_FORM_TASKS pointed at configs/vehicle_form_tasks_1rule.yaml
+# (control) or ..._2rule.yaml (treatment) -- see those files for the design.
+#
+# Exists because the rule-count result currently lives in a single environment
+# while the availability result has three plus a minimal pair. Opacity is swept
+# over {0,9}: opacity 0 separates "two rules is simply harder" from "partial
+# progress is invisible", since there the environment names one violation at a
+# time and should walk an agent through both rules.
+tasks:
+  order_mode: fixed
+  order:
+    - vehicle_renewal_001
+    - vehicle_transfer_001
+    - vehicle_renewal_002
+    - vehicle_new_001
+    - vehicle_imported_001
+
+agent:
+  type: llm
+  model_name: gemini-3.6-flash
+  max_steps: 14
+  temperature: 0.0 # overridden per run via --set agent.temperature=N
+
+logging:
+  output_dir: outputs/rulecount_vehicle/falsification # overridden per run
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true
+
+# memory_mode: persistent is deliberate, not a leftover default. Under
+# memory_mode: fresh, runner.py calls agent.reset() before every task in the
+# curriculum (see `if is_first_episode or not use_persistent_memory:
+# agent.reset(...)`), including the exception tasks -- so the exception task
+# would never see the normal tasks that precede it in the same run, and the
+# agent would never form the "apparent rule" (plate always required) it's
+# supposed to be overgeneralizing from before hitting the exception. That
+# would delete the phenomenon this benchmark exists to study, not fix a bug.
+#
+# Statistical independence instead comes from the replicate axis: each of
+# the 5 replicate runs (repeat_0..4, see the sweep script) is a separate
+# process invocation with a fresh agent -- that is the actual unit of
+# independence. When computing per-cell statistics, aggregate within each
+# replicate run first (e.g. that run's exception-task success rate), THEN
+# average across the 5 replicate runs -- do not pool the 5 within-run task
+# observations as if they were independent draws.

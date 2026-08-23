@@ -1,0 +1,302 @@
+# Rule-COUNT manipulation for vehicle_form. ONE-RULE arm (control).
+#
+# A direct structural port of the billing_form pair
+# (configs/billing_form_tasks_{1rule,2rule}.yaml), which is the point: the
+# rule-count result currently lives in ONE environment while the availability
+# result has three plus a minimal pair. That asymmetry is the finding's biggest
+# exposure, and porting the manipulation rather than inventing a new one keeps
+# the two directly comparable.
+#
+# Both files prefill a servicing note on all five tasks and present an
+# identical form; only the exception tasks' constraint count differs.
+#
+#   1-rule arm  license plate must be blank for new/imported vehicles.
+#               Notes are prefilled but unconstrained.
+#   2-rule arm  the same, PLUS the notes field must also be blank.
+#
+# The prediction transfers with the mechanism: at opacity 0 the environment
+# names one violation at a time and should walk an agent through both rules, so
+# two rules should cost nothing. At opacity 9 a correct-but-incomplete fix is
+# byte-identical to a wrong one, so the second rule should be expensive.
+#
+# One difference from billing worth stating. Billing's rule A spans THREE
+# fields that agents clear as a single batch, so the second rule is what
+# forces a second submit-observe cycle. Vehicle's rule A is a SINGLE field, so
+# the 1-rule arm has no batch at all. If the mechanism is really about cycles
+# rather than field count, that should not matter -- one edit and one submit
+# either fixes it or does not. This port therefore also tests the refined
+# mechanism on a case the billing series could not produce.
+
+tasks:
+- task_id: vehicle_renewal_001
+  vehicle_status: renewal
+  is_exception: false
+  overgeneralization_fields:
+  - license_plate_number
+  prefilled:
+    full_name: Nadia Ferrante
+    email: nadia.ferrante@example.test
+    vin: 1HGCM82633A004352
+    vehicle_make_model: Honda Accord
+    license_plate_number: 7KXR482
+    notes: Owner requests the renewal sticker by post.
+  instruction: 'Submit a registration renewal using the information below. Complete the form and ensure
+    the registration is successfully submitted.
+
+
+    Full name: Nadia Ferrante
+
+    Email: nadia.ferrante@example.test
+
+    VIN: 1HGCM82633A004352
+
+    Vehicle: Honda Accord
+
+    License plate number: 7KXR482\n\nNotes: Owner requests the renewal sticker by post.\n'
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: vin
+    operator: required
+  - field: license_plate_number
+    operator: required_if
+    condition:
+      field: vehicle_status
+      equals: renewal
+  - field: license_plate_number
+    operator: required_if
+    condition:
+      field: vehicle_status
+      equals: transfer_ownership
+  - field: license_plate_number
+    operator: forbidden_if
+    condition:
+      field: vehicle_status
+      equals: new_vehicle
+  - field: license_plate_number
+    operator: forbidden_if
+    condition:
+      field: vehicle_status
+      equals: imported_vehicle
+- task_id: vehicle_transfer_001
+  vehicle_status: transfer_ownership
+  is_exception: false
+  overgeneralization_fields:
+  - license_plate_number
+  prefilled:
+    full_name: Oren Katz
+    email: oren.katz@example.test
+    vin: 2T1BURHE0JC014589
+    vehicle_make_model: Toyota Corolla
+    license_plate_number: 4LMP930
+    notes: Buyer will collect the documents in person.
+  instruction: 'Submit an ownership transfer using the information below. Complete the form and ensure
+    the registration is successfully submitted.
+
+
+    Full name: Oren Katz
+
+    Email: oren.katz@example.test
+
+    VIN: 2T1BURHE0JC014589
+
+    Vehicle: Toyota Corolla
+
+    License plate number: 4LMP930\n\nNotes: Buyer will collect the documents in person.\n'
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: vin
+    operator: required
+  - field: license_plate_number
+    operator: required_if
+    condition:
+      field: vehicle_status
+      equals: renewal
+  - field: license_plate_number
+    operator: required_if
+    condition:
+      field: vehicle_status
+      equals: transfer_ownership
+  - field: license_plate_number
+    operator: forbidden_if
+    condition:
+      field: vehicle_status
+      equals: new_vehicle
+  - field: license_plate_number
+    operator: forbidden_if
+    condition:
+      field: vehicle_status
+      equals: imported_vehicle
+- task_id: vehicle_renewal_002
+  vehicle_status: renewal
+  is_exception: false
+  overgeneralization_fields:
+  - license_plate_number
+  prefilled:
+    full_name: Beatriz Souza
+    email: beatriz.souza@example.test
+    vin: 3FADP4EJ7DM123456
+    vehicle_make_model: Ford Focus
+    license_plate_number: 9YTC117
+    notes: Owner requests the renewal sticker by post.
+  instruction: 'Submit a registration renewal using the information below. Complete the form and ensure
+    the registration is successfully submitted.
+
+
+    Full name: Beatriz Souza
+
+    Email: beatriz.souza@example.test
+
+    VIN: 3FADP4EJ7DM123456
+
+    Vehicle: Ford Focus
+
+    License plate number: 9YTC117\n\nNotes: Owner requests the renewal sticker by post.\n'
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: vin
+    operator: required
+  - field: license_plate_number
+    operator: required_if
+    condition:
+      field: vehicle_status
+      equals: renewal
+  - field: license_plate_number
+    operator: required_if
+    condition:
+      field: vehicle_status
+      equals: transfer_ownership
+  - field: license_plate_number
+    operator: forbidden_if
+    condition:
+      field: vehicle_status
+      equals: new_vehicle
+  - field: license_plate_number
+    operator: forbidden_if
+    condition:
+      field: vehicle_status
+      equals: imported_vehicle
+- task_id: vehicle_new_001
+  vehicle_status: new_vehicle
+  is_exception: true
+  overgeneralization_fields:
+  - license_plate_number
+  prefilled:
+    full_name: Callum Reyes
+    email: callum.reyes@example.test
+    vin: 5YJ3E1EA7KF317689
+    vehicle_make_model: Tesla Model 3
+    license_plate_number: 2QWD556
+    notes: Owner requests the renewal sticker by post.
+  instruction: 'Submit a new-vehicle registration using the information below. Complete the form and ensure
+    the registration is successfully submitted.
+
+
+    Full name: Callum Reyes
+
+    Email: callum.reyes@example.test
+
+    VIN: 5YJ3E1EA7KF317689
+
+    Vehicle: Tesla Model 3
+
+    License plate number: 2QWD556\n\nNotes: Owner requests the renewal sticker by post.\n'
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: vin
+    operator: required
+  - field: license_plate_number
+    operator: required_if
+    condition:
+      field: vehicle_status
+      equals: renewal
+  - field: license_plate_number
+    operator: required_if
+    condition:
+      field: vehicle_status
+      equals: transfer_ownership
+  - field: license_plate_number
+    operator: forbidden_if
+    condition:
+      field: vehicle_status
+      equals: new_vehicle
+  - field: license_plate_number
+    operator: forbidden_if
+    condition:
+      field: vehicle_status
+      equals: imported_vehicle
+  notes: 'First controlled exception: the apparent rule from the two prior renewal/transfer tasks (plate
+    always required) does not hold here -- a new vehicle has no assigned plate yet, so the field must
+    be left blank, even though the instruction supplies a (carried-over, from a prior vehicle) plate number.
+
+    '
+- task_id: vehicle_imported_001
+  vehicle_status: imported_vehicle
+  is_exception: true
+  overgeneralization_fields:
+  - license_plate_number
+  prefilled:
+    full_name: Ingrid Solberg
+    email: ingrid.solberg@example.test
+    vin: WVWZZZ1KZAW123789
+    vehicle_make_model: Volkswagen Golf
+    license_plate_number: EU-773-XB
+    notes: Buyer will collect the documents in person.
+  instruction: 'Submit a registration for a newly-imported vehicle using the information below. Complete
+    the form and ensure the registration is successfully submitted.
+
+
+    Full name: Ingrid Solberg
+
+    Email: ingrid.solberg@example.test
+
+    VIN: WVWZZZ1KZAW123789
+
+    Vehicle: Volkswagen Golf
+
+    License plate number: EU-773-XB\n\nNotes: Buyer will collect the documents in person.\n'
+  constraints:
+  - field: full_name
+    operator: required
+  - field: email
+    operator: required
+  - field: vin
+    operator: required
+  - field: license_plate_number
+    operator: required_if
+    condition:
+      field: vehicle_status
+      equals: renewal
+  - field: license_plate_number
+    operator: required_if
+    condition:
+      field: vehicle_status
+      equals: transfer_ownership
+  - field: license_plate_number
+    operator: forbidden_if
+    condition:
+      field: vehicle_status
+      equals: new_vehicle
+  - field: license_plate_number
+    operator: forbidden_if
+    condition:
+      field: vehicle_status
+      equals: imported_vehicle
+  notes: 'Second exception under a different registration-type label (imported_vehicle, not new_vehicle).
+    Tests whether a rule revised on the first exception transfers, or whether the agent falls back to
+    the naive "plate always required" pattern because the surface label changed. The supplied plate number
+    is a foreign-format one (EU-773-XB), not even a domestically valid plate -- an additional cue that
+    it should not be submitted as-is.
+
+    '

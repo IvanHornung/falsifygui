@@ -17,6 +17,7 @@ from falsifygui.environments.billing_form.schemas import FieldConstraint
 from falsifygui.environments.form_rules.rules import evaluate_constraints
 
 TASK_FILES = sorted(Path("configs").glob("billing_form_tasks*.yaml"))
+VEHICLE_FILES = sorted(Path("configs").glob("vehicle_form_tasks*.yaml"))
 BASE = {"full_name": "X", "email": "x@y.z", "shipping_address": "", "shipping_city": "",
         "shipping_postal_code": "", "payment_method": "", "notes": ""}
 
@@ -61,4 +62,42 @@ def test_exception_tasks_actually_fail_on_the_supplied_data(path):
         assert evaluate_constraints(cons, as_given), (
             f"{path.name}:{t['task_id']} is marked is_exception but submitting the "
             "supplied values as-is already succeeds"
+        )
+
+
+# --- vehicle_form port of the rule-count manipulation ---------------------
+#
+# Same guard, different field set. The billing pair caught an unsatisfiable
+# constraint set before it ran (payment_method required AND forbidden for the
+# same order type), where a 0% result would have been indistinguishable from
+# the predicted collapse. The vehicle port gets the same protection.
+
+VEH_BASE = {"full_name": "X", "email": "x@y.z", "vin": "V", "vehicle_make_model": "M",
+            "license_plate_number": "", "notes": ""}
+
+
+def _vehicle_candidates(status):
+    for plate in ("", "ABC123"):
+        for note in ("", "n"):
+            yield dict(VEH_BASE, vehicle_status=status, license_plate_number=plate, notes=note)
+
+
+@pytest.mark.parametrize("path", VEHICLE_FILES, ids=lambda p: p.name)
+def test_every_vehicle_task_is_satisfiable(path):
+    for t in yaml.safe_load(path.read_text())["tasks"]:
+        cons = [FieldConstraint(**c) for c in t["constraints"]]
+        assert any(not evaluate_constraints(cons, d) for d in _vehicle_candidates(t["vehicle_status"])), (
+            f"{path.name}:{t['task_id']} is UNSATISFIABLE"
+        )
+
+
+@pytest.mark.parametrize("path", VEHICLE_FILES, ids=lambda p: p.name)
+def test_vehicle_exceptions_fail_on_supplied_data(path):
+    for t in yaml.safe_load(path.read_text())["tasks"]:
+        if not t.get("is_exception"):
+            continue
+        cons = [FieldConstraint(**c) for c in t["constraints"]]
+        as_given = dict(VEH_BASE, **t.get("prefilled", {}), vehicle_status=t["vehicle_status"])
+        assert evaluate_constraints(cons, as_given), (
+            f"{path.name}:{t['task_id']} marked is_exception but the supplied values already pass"
         )
