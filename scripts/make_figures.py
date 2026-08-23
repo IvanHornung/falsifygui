@@ -129,6 +129,29 @@ def bars(ax, xs, cells, color, width=0.30, label=None, rot=0.0, fs=6.0):
 
 
 # --------------------------------------------------------------- fig: ladder
+def subcap(ax, text: str, y: float = 1.005) -> None:
+    """A small grey line under a panel title naming environment, model and n.
+
+    Added after review: every panel plotted a rate without saying which
+    environment or model produced it, or how many episodes each point rests
+    on. A reader could get that from the caption, but a figure that cannot be
+    read on its own gets misread when it is lifted into a talk or skimmed.
+    """
+    ax.text(0.0, y, text, transform=ax.transAxes, ha="left", va="bottom",
+            fontsize=5.9, color="#6A6A6A")
+
+
+def innernote(ax, text: str, x: float = 0.02, y: float = 0.93, ha: str = "left") -> None:
+    """Same purpose as subcap, placed inside the axes.
+
+    Panels that carry a legend have no free band between title and plot: a
+    line placed there lands on top of one or the other. These panels have
+    white space inside instead, next to the near-zero bars.
+    """
+    ax.text(x, y, text, transform=ax.transAxes, ha=ha, va="top",
+            fontsize=5.9, color="#6A6A6A", linespacing=1.3)
+
+
 def fig_ladder():
     """Setup: how much the feedback says is not what governs recovery."""
     OPS = [0, 1, 2, 3, 4, 5, 6, 9]
@@ -168,9 +191,18 @@ def fig_ladder():
     axL.set_xticks(xs, [str(o) for o in have])
     axL.set_xlim(-0.5, len(have) - 0.5)
     headroom(axL, 1.30)
-    axL.set_xlabel("feedback opacity level")
+    # the opacity number is meaningless on its own -- spell out how many facts
+    # about the violated constraint each rung actually names
+    FACTS = {0: "4", 1: "3", 2: "2", 3: "1", 4: "0", 5: "0", 6: "0", 9: "0"}
+    for x, o in zip(xs, have):
+        axL.text(x, -0.175, FACTS[o], transform=axL.get_xaxis_transform(),
+                 ha="center", va="top", fontsize=6.0, color="#6A6A6A")
+    axL.text(-0.52, -0.175, "facts named:", transform=axL.get_xaxis_transform(),
+             ha="right", va="top", fontsize=5.9, color="#6A6A6A")
+    axL.set_xlabel("feedback opacity level", labelpad=11)
     axL.set_ylabel("exception solved (%)")
     axL.set_title("(a) one fact is worth as much as four", loc="left", pad=15)
+    subcap(axL, "vehicle_form · grok-4.3 · n = 20 episodes per rung")
     pct_labels(axL)
 
     w = 0.32
@@ -182,6 +214,7 @@ def fig_ladder():
     headroom(axR, 1.12)
     axR.set_ylabel("exception solved (%)")
     axR.set_title("(b) same message, different recovery", loc="left", pad=15)
+    innernote(axR, "at opacity 9 every environment\nreturns the literal \"Error.\"\nn = 20 per bar", y=0.88)
     key(axR, ncol=2)
     pct_labels(axR)
     return fig, "fig1_ladder"
@@ -232,7 +265,8 @@ def fig_availability():
         bracket(axL, xs[x][0], xs[x][1], 1.06, pstar(ps[(m, 9)]), dy=0.05)
     headroom(axL, 1.22)
     axL.set_ylabel("exception solved (%)")
-    axL.set_title("(a) identical form, rule direction flipped", loc="left", pad=15)
+    axL.set_title("(a) identical form, rule direction flipped (billing_form)",
+                  loc="left", pad=15)
     key(axL, ncol=1)
     pct_labels(axL)
 
@@ -247,6 +281,7 @@ def fig_availability():
     headroom(axR, 1.12)
     axR.set_ylabel("rate (%)")
     axR.set_title("(b) recovery tracks unaided generation", loc="left", pad=15)
+    innernote(axR, "grok-4.3\nsolve n = 20/env\nprobe n = 25/env", y=0.99)
     key(axR, ncol=2)
     pct_labels(axR)
     return fig, "fig2_availability"
@@ -293,6 +328,7 @@ def fig_plausibility():
     ax.set_ylabel("rated plausibility (1–7)")
     ax.set_xlabel("environments, ordered by solve rate $\\rightarrow$")
     ax.set_title("rated plausibility, refuted", loc="left", pad=5)
+    subcap(ax, "blind raters, grok-4.3 · n = 20 ratings per rule · scale 1–7", y=1.02)
     return fig, "fig3_plausibility"
 
 
@@ -329,6 +365,7 @@ def fig_rulecount():
     axL.set_xlabel("fields the repair must clear")
     axL.set_ylabel("exception solved (%)")
     axL.set_title("(a) a step, not a dose (billing_form)", loc="left", pad=14.5)
+    subcap(axL, "grok-4.3 · n = 20 per point (80 at 4 fields)")
     axL.legend(loc="lower left", bbox_to_anchor=(-0.02, -0.03), handlelength=1.5,
                handletextpad=0.5, borderpad=0.0, labelspacing=0.25)
     pct_labels(axL)
@@ -455,6 +492,7 @@ def fig_mechanism():
     headroom(axR, 1.22)
     axR.set_ylabel("episodes that undid a correct edit (%)")
     axR.set_title("(b) it stops the reverting, on both models", loc="left", pad=15)
+    subcap(axR, "billing_form 2-rule arm · opacity 9 · \"reverted\" = undid a correct edit")
     pct_labels(axR)
     return fig, "fig5_mechanism"
 
