@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from typing import Protocol
+from typing import Any, Protocol
 
 from .base import AgentAction, AgentDecision, AgentEpisodeReport, HypothesisRecord, Observation, TaskSpec
 from .prompts import get_system_prompt
@@ -50,13 +50,13 @@ def _retry_after_seconds(exc: Exception) -> float | None:
         return None
 
 # Keep the transcript bounded (see README "Known limitations"), but never
-# truncate a single task's transcript mid-episode: must stay >= 2 * max_steps + 2
-# (2 messages per step, plus the system + task messages) for the configured
-# agent.max_steps (currently 14, see configs/*.yaml and
-# experiments/config.py::AgentConfig.max_steps). This is a soft coupling
-# between two constants in two different files -- TODO: derive one from the
-# other (e.g. pass max_steps into the agent) instead of hand-keeping them in
-# sync.
+# truncate a single task's transcript mid-episode: the cap must stay
+# >= 2 * max_steps + 2 (2 messages per step, plus the system + task
+# messages). This floor is the historical value; the effective cap is
+# derived per task in reset()/start_new_task() as
+# max(floor, 2 * task.max_steps + 2), so raising agent.max_steps in config
+# can no longer silently truncate an episode's own transcript -- which
+# would have mimicked a memory-limit result instead of erroring.
 MAX_HISTORY_MESSAGES = 32
 
 
@@ -124,12 +124,16 @@ class OpenAICompatibleClient:
             # from Azure AI Studio commonly includes a trailing /openai/v1,
             # which turns a real "no such deployment" error into an opaque
             # generic 404 instead of the actionable DeploymentNotFound.
-            azure_endpoint = base_url.split("/openai/")[0] if base_url else base_url
-            self._client = openai.AzureOpenAI(
-                api_key=api_key,
-                api_version=api_version or "2023-05-15",
-                azure_endpoint=azure_endpoint,
-            )
+            azure_endpoint = base_url.split("/openai/")[0] if base_url else None
+            azure_kwargs: dict[str, Any] = {
+                "api_key": api_key,
+                "api_version": api_version or "2023-05-15",
+            }
+            if azure_endpoint:
+                # Omitting the kwarg (rather than passing None) is the SDK's
+                # own "fall back to AZURE_OPENAI_ENDPOINT" path.
+                azure_kwargs["azure_endpoint"] = azure_endpoint
+            self._client: Any = openai.AzureOpenAI(**azure_kwargs)
         else:
             # Use standard OpenAI for other providers
             self._client = openai.OpenAI(api_key=api_key, base_url=base_url)
@@ -342,7 +346,10 @@ def _give_up_decision(reason: str) -> AgentDecision:
         hypotheses=[HypothesisRecord(statement=f"unable to make progress: {reason}", confidence=0.0)],
         expected_outcome="none: giving up after a confirmed stuck pattern",
         is_counterexample_test=False,
-        rationale_summary=f"Stopped ({reason}) rather than continuing to spend API calls on a pattern that has never self-corrected.",
+        rationale_summary=(
+            f"Stopped ({reason}) rather than continuing to spend API calls "
+            "on a pattern that has never self-corrected."
+        ),
         gave_up=True,
     )
 
@@ -366,6 +373,7 @@ class LLMAgent:
             raise TypeError("LLMAgent requires prompt_strategy (or legacy condition=)")
         self.prompt_strategy = prompt_strategy
         self.request_rulebook = request_rulebook
+        self._max_history = MAX_HISTORY_MESSAGES
         self._client = client or OpenAICompatibleClient(model_name=model_name, temperature=temperature)
         self._messages: list[dict] = []
         self._hypotheses_seen: list[HypothesisRecord] = []
@@ -379,6 +387,7 @@ class LLMAgent:
         self._recent_resubmit_bid_sets: list[frozenset[str]] = []
 
     def reset(self, task: TaskSpec) -> None:
+        self._max_history = max(MAX_HISTORY_MESSAGES, 2 * task.max_steps + 2)
         system_prompt = get_system_prompt(self.prompt_strategy) + "\n\n" + _DECISION_SCHEMA_HINT
         if self.request_rulebook:
             system_prompt += _RULEBOOK_SCHEMA_HINT
@@ -397,6 +406,7 @@ class LLMAgent:
         self._recent_resubmit_bid_sets = []
 
     def start_new_task(self, task: TaskSpec) -> None:
+        self._max_history = max(MAX_HISTORY_MESSAGES, 2 * task.max_steps + 2)
         """Like reset(), but keeps conversation history -- used when
         memory_mode is 'persistent' so the agent can carry hypotheses formed
         on earlier curriculum tasks into this one (README "Memory
@@ -477,7 +487,7 @@ class LLMAgent:
                 bid = next(iter(last_two[0]))
                 user_turn += _RESUBMIT_LOOP_NUDGE.format(bid=bid)
         self._messages.append({"role": "user", "content": user_turn})
-        self._messages = self._truncate_history(self._messages)
+        self._messages = self._truncate_history(self._messages, self._max_history)
 
         raw_reply = self._client.complete(self._messages)
         decision = self._parse_decision(raw_reply)
@@ -493,9 +503,9 @@ class LLMAgent:
             self._edited_bids_since_submit = set()
         else:
             self._turns_since_submit += 1
-            bid = _edited_bid(decision.action.action)
-            if bid is not None:
-                self._edited_bids_since_submit.add(bid)
+            edited_bid = _edited_bid(decision.action.action)
+            if edited_bid is not None:
+                self._edited_bids_since_submit.add(edited_bid)
 
         return decision
 
@@ -516,10 +526,10 @@ class LLMAgent:
             return _FALLBACK_DECISION
 
     @staticmethod
-    def _truncate_history(messages: list[dict]) -> list[dict]:
-        if len(messages) <= MAX_HISTORY_MESSAGES:
+    def _truncate_history(messages: list[dict], limit: int = MAX_HISTORY_MESSAGES) -> list[dict]:
+        if len(messages) <= limit:
             return messages
-        return [messages[0], *messages[-(MAX_HISTORY_MESSAGES - 1):]]
+        return [messages[0], *messages[-(limit - 1):]]
 
     @staticmethod
     def _summarize_recent_hypotheses(
