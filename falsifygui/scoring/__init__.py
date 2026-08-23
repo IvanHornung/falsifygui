@@ -12,10 +12,12 @@ from .grid_scorer import (
 )
 from .rulebook import RulebookError, compile_rulebook, validate_rulebook
 from .spec import CarveOut, RuleSpec, TaskInstance
+from .validate import RegionBalanceReport, assert_region_balance, check_region_balance
 
 __all__ = [
     "FieldSchema", "FieldSpec", "parse_field", "state_key",
     "RulebookError", "compile_rulebook", "validate_rulebook",
     "CarveOut", "RuleSpec", "TaskInstance",
     "score_rulebook", "carveout_regions", "baseline_0_rulebook", "oracle_rulebook",
+    "RegionBalanceReport", "check_region_balance", "assert_region_balance",
 ]
