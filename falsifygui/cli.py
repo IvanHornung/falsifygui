@@ -55,6 +55,20 @@ def main(argv: list[str] | None = None) -> int:
     eval_parser.add_argument("--input", required=True)
     eval_parser.add_argument("--confidence-bins", type=int, default=10)
 
+    play_parser = sub.add_parser(
+        "play",
+        help="Run one HUMAN episode: reset an episode at a chosen opacity, open "
+        "the form in a browser, evaluate identically to agent runs.",
+    )
+    play_parser.add_argument("--env", default="form_rules")
+    play_parser.add_argument("--task", required=True)
+    play_parser.add_argument("--participant", required=True, help="Stable id for the person playing.")
+    play_parser.add_argument("--opacity", type=int, default=None, help="feedback_opacity 0-9; omit for feedback_level.")
+    play_parser.add_argument("--feedback-level", default="moderate")
+    play_parser.add_argument("--base-url", default=None)
+    play_parser.add_argument("--output-dir", default="outputs/human_baseline")
+    play_parser.add_argument("--no-open", action="store_true", help="Print the URL instead of opening a browser.")
+
     score_parser = sub.add_parser(
         "score-rulebooks",
         help="Deterministically score the rulebooks agents stated in a run "
@@ -73,6 +87,8 @@ def main(argv: list[str] | None = None) -> int:
         _cmd_run(args)
     elif args.command == "evaluate":
         _cmd_evaluate(args)
+    elif args.command == "play":
+        _cmd_play(args)
     elif args.command == "score-rulebooks":
         _cmd_score_rulebooks(args)
     elif args.command == "smoke-test":
@@ -102,6 +118,22 @@ def _cmd_run(args: argparse.Namespace) -> None:
     else:
         output_dir = run_experiment(config)
     print(f"Run complete. Outputs written to {output_dir}")
+
+
+def _cmd_play(args: argparse.Namespace) -> None:
+    from falsifygui.experiments.play import play_episode
+
+    play_episode(
+        args.env,
+        args.task,
+        participant=args.participant,
+        feedback_opacity=args.opacity,
+        feedback_level=args.feedback_level,
+        base_url=args.base_url,
+        output_dir=args.output_dir,
+        admin_token=os.environ.get("FALSIFYGUI_ADMIN_TOKEN", "dev-admin-token"),
+        open_browser=not args.no_open,
+    )
 
 
 def _cmd_score_rulebooks(args: argparse.Namespace) -> None:
