@@ -79,6 +79,33 @@ The series is a step function, not a gradient: 1, 2 and 3 fields are all at
 ceiling and only the 4th costs anything. The operative variable is not the
 number of fields but whether the repair needs a second submit-observe cycle.
 
+### Second environment — vehicle_form (grok)
+
+`DERIVED`. The rule-count manipulation ported to vehicle_form: same form,
+notes prefilled in both arms, only the exception tasks' constraint count
+differing. This is the arm that closed the finding's single-environment
+exposure, so it belongs in the generated table rather than in a commit
+message.
+
+| environment | arm | opacity 0 | opacity 9 |
+|---|---|---|---|
+| billing_form | 1rule | 20/20 (100%) | 20/20 (100%) |
+| billing_form | 2rule | 19/20 (95%) | 46/80 (57%) |
+| vehicle_form | 1rule | 20/20 (100%) | 18/20 (90%) |
+| vehicle_form | 2rule | 20/20 (100%) | 7/20 (35%) |
+
+vehicle_form 1rule vs 2rule — opacity 0: **p = 1.000**, opacity 9: **p = 7.72e-04**
+
+The same crossed interaction in both environments: no difference when the
+failure names the fields, a large one when it names nothing.
+
+> The pre-stated prediction for this run was that vehicle_form would NOT
+> collapse, because its rule A is a single field and so has no group to
+> finish before submitting. It collapsed. Agents do not batch the two
+> edits; they clear the plate, submit, and only then meet the notes rule —
+> which is a second submit-observe cycle, so the mechanism survives and
+> the guess about this environment did not. Recorded, not retracted.
+
 ---
 
 ## 4. Mechanism test — violation count
@@ -166,7 +193,7 @@ does nothing for one that never had a candidate.
 | control_low_tuesday_email | control_low | 1.00 | 0.00 | 20 |
 | control_low_makemodel_letter | control_low | 1.00 | 0.00 | 20 |
 
-Predicted ordering held: **False**. Raters put vehicle_form ABOVE billing_form, i.e. backwards against their solve rates (vehicle solves 0% at zero-fact feedback, billing 82%). The control anchors pin both ends of the scale, so the range is genuinely in use and a compressed-scale explanation is closed off.
+Predicted ordering held: **False**. Raters put vehicle_form ABOVE billing_form, i.e. backwards against their solve rates at zero-fact feedback (vehicle 11/40 (27%), billing 33/40 (82%); grok and deepseek pooled, opacity 9). The control anchors pin both ends of the scale, so the range is genuinely in use and a compressed-scale explanation is closed off.
 
 **Report this as a negative control, never as the mechanism.** It is what motivated the generation probe, which does reproduce the solve ordering.
 
@@ -204,6 +231,7 @@ verified not to bind (v1 used 14 steps and BOUND; v2 uses 28 and supersedes it).
 | opacity sweeps | `outputs/isolation{1,2,3}_*` |
 | minimal pair | `outputs/counterfactual_billing/` |
 | rule-count family | `outputs/rulecount_billing/` |
+| rule-count, second environment | `outputs/rulecount_vehicle/` |
 | zero-shot control (v2 is the reportable one) | `outputs/zeroshot_control_v2/` |
 | generation probes | `outputs/hypothesis_generation*/` |
 | plausibility ratings | `outputs/rule_plausibility/` |

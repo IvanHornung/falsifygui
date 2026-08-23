@@ -155,6 +155,7 @@ OPACITY_ROOTS = {
     ("billing_form", "gpt5mini"): "outputs/isolation2_billing_opacity_sweep/gpt5mini",
 }
 RC = "outputs/rulecount_billing"
+RCV = "outputs/rulecount_vehicle"
 OPS = (0, 1, 2, 3, 4, 5, 6, 9)
 
 
@@ -246,6 +247,33 @@ def main() -> int:
         "The series is a step function, not a gradient: 1, 2 and 3 fields are all at",
         "ceiling and only the 4th costs anything. The operative variable is not the",
         "number of fields but whether the repair needs a second submit-observe cycle.", "")
+
+    # ---- 4a. the same manipulation in a second environment
+    v1, v2 = rate(f"{RCV}/grok/1rule", 9), rate(f"{RCV}/grok/2rule", 9)
+    v1_0, v2_0 = rate(f"{RCV}/grok/1rule", 0), rate(f"{RCV}/grok/2rule", 0)
+    if v1[1] and v2[1]:
+        out(L, "### Second environment — vehicle_form (grok)", "",
+            "`DERIVED`. The rule-count manipulation ported to vehicle_form: same form,",
+            "notes prefilled in both arms, only the exception tasks' constraint count",
+            "differing. This is the arm that closed the finding's single-environment",
+            "exposure, so it belongs in the generated table rather than in a commit",
+            "message.", "",
+            "| environment | arm | opacity 0 | opacity 9 |", "|---|---|---|---|",
+            f"| billing_form | 1rule | {pct(*a0_)} | {pct(*a)} |",
+            f"| billing_form | 2rule | {pct(*b0_)} | {pct(*b)} |",
+            f"| vehicle_form | 1rule | {pct(*v1_0)} | {pct(*v1)} |",
+            f"| vehicle_form | 2rule | {pct(*v2_0)} | {pct(*v2)} |", "",
+            f"vehicle_form 1rule vs 2rule — opacity 0: "
+            f"**p = {fisher(v1_0[0],v1_0[1]-v1_0[0],v2_0[0],v2_0[1]-v2_0[0]):.3f}**, "
+            f"opacity 9: **p = {fisher(v1[0],v1[1]-v1[0],v2[0],v2[1]-v2[0]):.2e}**", "",
+            "The same crossed interaction in both environments: no difference when the",
+            "failure names the fields, a large one when it names nothing.", "",
+            "> The pre-stated prediction for this run was that vehicle_form would NOT",
+            "> collapse, because its rule A is a single field and so has no group to",
+            "> finish before submitting. It collapsed. Agents do not batch the two",
+            "> edits; they clear the plate, submit, and only then meet the notes rule —",
+            "> which is a second submit-observe cycle, so the mechanism survives and",
+            "> the guess about this environment did not. Recorded, not retracted.", "")
 
     # ---- 5. mechanism test
     out(L, "---", "", "## 4. Mechanism test — violation count", "",
@@ -354,9 +382,18 @@ def main() -> int:
                 out(L, f"| {r['rule_id']} | {r.get('kind','?')} | {r['mean']:.2f} | "
                        f"{r.get('sd', 0):.2f} | {r['n']} |")
             held = doc.get("ordering_held")
+            # These two rates were once hardcoded, and one of them was the
+            # retracted "vehicle_form scores 0% at opacity 9" figure -- which
+            # therefore kept being regenerated into this file after the
+            # retraction. Computed now, over the two models with full arms.
+            vv = [sum(rate(OPACITY_ROOTS[("vehicle_form", m)], 9)[i] for m in ("grok", "deepseek"))
+                  for i in (0, 1)]
+            bb = [sum(rate(OPACITY_ROOTS[("billing_form", m)], 9)[i] for m in ("grok", "deepseek"))
+                  for i in (0, 1)]
             out(L, "", f"Predicted ordering held: **{held}**. Raters put vehicle_form ABOVE "
-                "billing_form, i.e. backwards against their solve rates (vehicle solves 0% at "
-                "zero-fact feedback, billing 82%). The control anchors pin both ends of the "
+                f"billing_form, i.e. backwards against their solve rates at zero-fact feedback "
+                f"(vehicle {pct(*vv)}, billing {pct(*bb)}; grok and deepseek pooled, opacity 9). "
+                "The control anchors pin both ends of the "
                 "scale, so the range is genuinely in use and a compressed-scale explanation is "
                 "closed off.", "",
                 "**Report this as a negative control, never as the mechanism.** It is what "
@@ -403,6 +440,7 @@ def main() -> int:
         ("opacity sweeps", "outputs/isolation{1,2,3}_*"),
         ("minimal pair", "outputs/counterfactual_billing/"),
         ("rule-count family", "outputs/rulecount_billing/"),
+        ("rule-count, second environment", "outputs/rulecount_vehicle/"),
         ("zero-shot control (v2 is the reportable one)", "outputs/zeroshot_control_v2/"),
         ("generation probes", "outputs/hypothesis_generation*/"),
         ("plausibility ratings", "outputs/rule_plausibility/"),
