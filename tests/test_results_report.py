@@ -47,3 +47,45 @@ def test_key_numbers_survive_regeneration():
 def test_marks_derived_vs_graded_provenance():
     text = _render()
     assert "`DERIVED`" in text and "`GRADED`" in text
+
+
+# --- handoff integrity ---------------------------------------------------
+#
+# HANDOFF.md and KICKOFF.md are how a cold session inherits this project.
+# Their failure mode is going stale silently, which already happened once: an
+# earlier HANDOFF duplicated numbers and still claimed sweeps were running
+# days after they finished. These check the structural promises only -- that
+# the sections a new session is pointed at actually exist.
+
+from pathlib import Path
+
+import pytest
+
+
+@pytest.mark.parametrize("section", [
+    "What the paper is about",
+    "Already settled",
+    "Rejected approaches",
+    "Claims made and retracted",
+    "Known weaknesses",
+    "Harness behaviour",
+    "Standing cautions",
+])
+def test_handoff_has_the_sections_kickoff_points_at(section):
+    assert section in Path("HANDOFF.md").read_text(), (
+        f"HANDOFF.md lost the '{section}' section that KICKOFF.md directs a new session to"
+    )
+
+
+def test_handoff_defers_numbers_to_results():
+    # the split exists because duplicated numbers went stale; the pointer is
+    # the only thing keeping the two files from contradicting each other
+    text = Path("HANDOFF.md").read_text()
+    assert "RESULTS.md" in text and "authoritative" in text
+
+
+def test_kickoff_carries_the_calibration_warning():
+    # the single most important thing a cold session cannot infer from code
+    text = Path("KICKOFF.md").read_text()
+    assert "retracted" in text.lower()
+    assert "pgrep" in text, "the phantom-process gotcha costs a real debugging detour"

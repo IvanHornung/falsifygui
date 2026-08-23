@@ -41,12 +41,15 @@ disconfirmation and revert correct edits. Demonstrated causally: appending a
 violation count — which names nothing and leaves the opacity rung unchanged —
 recovers most of the collapse.
 
-**Framing is unresolved and is the one genuinely open call.** B is more novel
-(the literature does not ask whether environments can confirm partial
-progress) and has a *causal* test rather than a correlation. A is
-better-supported but sits closer to existing work on LLM priors. Which one
-leads changes what is worth running: if B leads, its single-environment
-problem is the top gap; if A leads, the availability dose-response climbs.
+**Framing is the one genuinely open call, and the evidence now favours B.**
+B is more novel (the literature does not ask whether environments can confirm
+partial progress), it has a *causal* test rather than a correlation, and it
+has a dissociation showing the intervention is specific rather than a general
+boost. The main argument for leading with A was B's single-environment
+exposure, and that closed: the effect and its behavioural signature both
+replicate in vehicle_form. A remains better-supported in raw n but sits closer
+to existing work on LLM priors, so it is likelier to be scored incremental.
+This is a venue-taste judgement, not a data question.
 
 **Wording caution.** Avoid implying a continuous trade-off *surface* — nothing
 measures how many bits of feedback buy how much availability. "The two
@@ -73,33 +76,95 @@ the data show and is safe to write.
   is what makes the mechanism specific rather than post-hoc.
 - **Rated plausibility is refuted** as the mechanism and superseded by the
   generation probe. Keep it as a negative control, never as the explanation.
+- **The rule-count effect replicates in a second environment**, and so does its
+  behavioural signature (agents reach a correct partial fix and undo it). That
+  closed finding B's largest exposure.
+- **The prompting condition is inert everywhere** (7 arms, all p>=0.35), which
+  is what licenses pooling `standard` and `falsification` throughout.
 
 ---
 
-## 3. Known weaknesses, honestly ranked
+## 3. Rejected approaches — do not re-propose these
 
-1. **Finding B lives in one environment.** A has three environments plus a
-   minimal pair; B has only `billing_form`. This asymmetry is the first thing
-   a reviewer will notice. Porting the two-rule manipulation to `vehicle_form`
-   is roughly one night.
-2. **The mechanism is one model deep.** Extending deepseek would probably land
+The most expensive knowledge to rediscover, because none of it is visible in
+the code that exists. Each of these was tried or costed and abandoned for a
+specific reason.
+
+- **A third rule (3-rule arm).** Skipped, twice over. The mechanism already
+  predicts the answer, so it confirms rather than tests. More decisively, no
+  clean second independent concept exists in `billing_form` -- the one built
+  (payment blank for store pickup) measured **0% generation**, which is why the
+  `2concept` arm is confounded and demoted. A third would be worse, and any
+  3-rule arm would confound cycle-count with availability.
+- **The `2concept` arm as evidence.** It shows 0/20 at opacity 9, which looks
+  like a dramatic result and is not usable: its rule B is ungeneratable, so
+  "the agent could not guess it" fully explains the zero without the
+  invisibility mechanism. Report it as a boundary case, never as support.
+- **Rated plausibility as the mechanism.** Refuted by its own blind
+  manipulation check, which ranked the two key environments backwards. Keep it
+  as a reported negative control; it is what motivated the generation probe.
+- **"Cost scales with the number of fields."** Falsified by the field-count
+  series: 1, 2 and 3 fields are all at ceiling and only the 4th costs anything.
+  The operative variable is whether the repair needs a second submit-observe
+  cycle. Report the failed prediction -- it is what makes the mechanism
+  specific rather than post-hoc.
+- **Leading with falsification prompting.** Dead twice: the framing is occupied
+  by two 2026 papers, AND the manipulation itself is inert across every arm in
+  the final dataset (all p>=0.35). That null is reportable; the framing is not.
+- **Writing the draft first.** Argued for early and it was wrong. Compute is
+  the serialised resource; drafting compresses. What survives is narrower: 4
+  pages is ~2,500 words and will not hold everything, so an *outline* early
+  makes the selection pressure visible. Not a draft.
+
+---
+
+## 4. Claims made and retracted — calibration
+
+Four confident claims were made in this project and all four were retracted.
+Every one was caught by a control that could reasonably have been skipped, and
+each looked like a finding right up until the control ran. Treat any
+confident-sounding claim here as needing its manipulation check before use.
+
+1. *"Falsification prompting beats standard prompting"* (0/20 vs 6/20) — fell
+   to a classifier that recognised the rule stated as a rule but not as a
+   repair, and missed it at **different rates per model**.
+2. *"The effect does not replicate on a stronger model"* — wrong in the
+   opposite direction: formation was at ceiling, so there was no headroom.
+   Four follow-up nulls turned out to have **10% statistical power**.
+3. *"Rule plausibility governs zero-feedback recovery"* — refuted by its own
+   blind manipulation check.
+4. *"vehicle_form scores 0% at opacity 9"* — **published** before being caught.
+   A glob read one model's arm because the two are sibling directories and only
+   one carries a model name. Corrected to 27% pooled / 55% grok.
+
+A fifth prediction (that the vehicle_form rule-count port would NOT collapse)
+was stated in advance and came out wrong; the port collapsed and replicated the
+effect. That one is recorded rather than retracted, because stating it
+beforehand is what made the distinction between "mechanism survives" and "guess
+about this environment was wrong" reportable at all.
+
+---
+
+## 5. Known weaknesses, honestly ranked
+
+1. **The mechanism is one model deep.** Extending deepseek would probably land
    near p≈0.10 rather than clearing 0.05, because its effect looks genuinely
    smaller. Worth knowing either way; not a guaranteed win.
-3. **The hypothesis classifier is fitted.** Three per-environment failures were
+2. **The hypothesis classifier is fitted.** Three per-environment failures were
    fixed *after* the validation that found them, so those figures are fitted
    until re-measured on a fresh seed. Contained: it touches only the
    formation/execution split. Every solve rate is an objective environment
    outcome that never passes through the classifier.
-4. **`form_rules` is a floor** — zero at every rung below opacity 0, on every
+3. **`form_rules` is a floor** — zero at every rung below opacity 0, on every
    model, with and without curriculum. Report it as an anchor for the
    availability axis, not as a data point.
-5. **Synthetic forms, not real websites.** The standard critique of controlled
+4. **Synthetic forms, not real websites.** The standard critique of controlled
    agent studies. Answerable rhetorically — control is the point — and not
    worth trying to fix.
 
 ---
 
-## 4. Harness behaviour worth knowing
+## 6. Harness behaviour worth knowing
 
 All sweeps are idempotent: a cell with `run_manifest.json` is skipped, so an
 interrupted run resumes without re-paying. Three failure modes have been hit
@@ -122,7 +187,7 @@ processes that are your own watcher.
 
 ---
 
-## 5. Standing cautions
+## 7. Standing cautions
 
 - **Do not `git add -A` while subagents are working** — it swept up an agent's
   in-progress edit once and mis-attributed it across two commits.
@@ -143,7 +208,7 @@ processes that are your own watcher.
 
 ---
 
-## 6. Regenerating everything
+## 8. Regenerating everything
 
 ```bash
 python scripts/report_all_results.py --write   # RESULTS.md, all numbers
