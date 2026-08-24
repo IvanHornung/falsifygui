@@ -65,6 +65,35 @@ SPECS: dict[str, dict] = {
             "Error.",
         ],
     },
+    "appointment_form": {
+        "class_name": "AppointmentForm",
+        "brand": "Meridian Health",
+        "page_title": "Book appointment",
+        "discriminator": "visit_mode",
+        "discriminator_type": "VisitMode",
+        "discriminator_values": ["in_person", "telehealth", "video_followup"],
+        "task_prefix": "appt",
+        "port": 8005,
+        # rule B's label is set per-ARM at build time (see the optmarked/plain
+        # minimal pair); the value here is the optional-marked default.
+        "fields": [
+            ("patient_name", "Patient name", "text"),
+            ("email", "Email address", "email"),
+            ("referring_clinician", "Referring clinician", "text"),
+            ("appointment_date", "Appointment date", "text"),
+            ("clinic_room_preference", "Clinic room preference", "text"),
+            ("parking_access_notes", "Parking and access notes (optional)", "text"),
+        ],
+        "feedback_explicit": "On-site visit details are not accepted for this visit mode.",
+        "feedback_moderate": "This appointment could not be booked with the supplied visit details.",
+        "generic_tail": [
+            "This appointment could not be booked with the supplied visit details.",
+            "This appointment could not be booked with the supplied information.",
+            "This request could not be processed.",
+            "Submission failed.",
+            "Error.",
+        ],
+    },
     "claim_form": {
         "class_name": "ClaimForm",
         "brand": "Kestrel Insurance",

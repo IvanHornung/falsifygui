@@ -33,8 +33,16 @@ def _build_registry() -> dict[str, EnvironmentSpec]:
     from falsifygui.agents.scripted_agent import ScriptedAgent
     from falsifygui.browsergym_ext import billing_form_registration, vehicle_form_registration
     from falsifygui.browsergym_ext import registration as form_rules_registration
+    from falsifygui.browsergym_ext import appointment_form_registration
     from falsifygui.browsergym_ext import claim_form_registration
     from falsifygui.browsergym_ext import travel_form_registration
+    from falsifygui.environments.appointment_form.app import app as appointment_form_app
+    from falsifygui.environments.appointment_form.scripted_agent import (
+        build_scripted_agent as build_appointment_form_scripted_agent,
+    )
+    from falsifygui.environments.appointment_form.task import (
+        get_task_instances as appointment_form_tasks,
+    )
     from falsifygui.environments.claim_form.app import app as claim_form_app
     from falsifygui.environments.claim_form.scripted_agent import (
         build_scripted_agent as build_claim_form_scripted_agent,
@@ -107,6 +115,15 @@ def _build_registry() -> dict[str, EnvironmentSpec]:
             get_task_instances=claim_form_tasks,
             default_port=8004,
             build_scripted_agent=build_claim_form_scripted_agent,
+        ),
+        "appointment_form": EnvironmentSpec(
+            name="appointment_form",
+            app=appointment_form_app,
+            task_id_prefix=appointment_form_registration.TASK_ID_PREFIX,
+            register_all_tasks=appointment_form_registration.register_all_tasks,
+            get_task_instances=appointment_form_tasks,
+            default_port=8005,
+            build_scripted_agent=build_appointment_form_scripted_agent,
         ),
     }
 

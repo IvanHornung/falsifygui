@@ -1,0 +1,42 @@
+experiment_name: taskfamily_appointment_form_falsification
+condition: falsification
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: appointment_form
+  base_url: http://127.0.0.1:8005 # overridden per run
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+# v3 generalisation study -- see DESIGN_task_families.md "NEW DESIGN v3".
+# Run with FALSIFYGUI_APPOINTMENT_FORM_TASKS pointed at the 1rule or 2rule task
+# file, and FALSIFYGUI_PLAIN_LABEL=1 to select the plain-label arm of the
+# minimal pair. Everything else is held constant with every prior experiment:
+# grok-4.3, both prompting conditions, memory_mode persistent, max_steps 14,
+# 5 replicates, same evaluation.
+tasks:
+  order_mode: fixed
+  order:
+    - appt_inperson_001
+    - appt_inperson_002
+    - appt_inperson_003
+    - appt_telehealth_001
+    - appt_videofu_001
+
+agent:
+  type: llm
+  model_name: gemini-3.6-flash # overridden per run via --set agent.model_name=...
+  max_steps: 14
+  temperature: 0.0 # overridden per run via --set agent.temperature=N
+
+logging:
+  output_dir: outputs/taskfamily/appointment_form/falsification # overridden per run
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true

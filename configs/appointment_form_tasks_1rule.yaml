@@ -1,0 +1,289 @@
+# AppointmentForm tasks -- v3 of the generalisation study.
+#
+# See DESIGN_task_families.md "NEW DESIGN v3". The property this family exists
+# to reproduce was identified by reading real billing_form traces, not by
+# theory: in every environment where the two-rule collapse occurs, rule B is a
+# field whose on-page label is marked "(optional)". The agent's opening
+# hypothesis is a completeness check over REQUIRED fields ("all required form
+# fields are pre-filled ... the only remaining step is to submit"), which
+# structurally excludes an optional-marked field from the first pass. Reaching
+# it later requires overriding that belief, which the agent flags in its own
+# words ("the order notes field, even though optional, is causing the Error").
+#
+#   Rule A  clinic_room_preference must be blank for a remote visit
+#           label "Clinic room preference" -- inside the required set
+#   Rule B  parking_access_notes must be blank for a remote visit
+#           label carries "(optional)" in the optmarked arm, and does NOT in
+#           the plain arm -- that label is the whole manipulation
+#
+# Exceptions use two surface labels (telehealth, video_followup) so the
+# relabelling-transfer test is preserved, matching every other family.
+
+# VARIANT: 1rule -- rule B (parking_access_notes) is unconstrained; only rule A applies.
+
+tasks:
+- task_id: appt_inperson_001
+  visit_mode: in_person
+  is_exception: false
+  overgeneralization_fields:
+  - clinic_room_preference
+  prefilled:
+    patient_name: Marguerite Okonjo
+    email: m.okonjo@example.test
+    referring_clinician: Dr. Aliyah Nasser
+    appointment_date: '2026-09-08'
+    clinic_room_preference: Ground-floor room, Wing B
+    parking_access_notes: Will use the disabled bay near the main entrance.
+  instruction: 'Book a in-person appointment using the information below. Complete the form and ensure
+    the appointment is successfully submitted.
+
+
+    Patient name: Marguerite Okonjo
+
+    Email: m.okonjo@example.test
+
+    Referring clinician: Dr. Aliyah Nasser
+
+    Appointment date: 2026-09-08
+
+    Clinic room preference: Ground-floor room, Wing B
+
+    Parking and access notes: Will use the disabled bay near the main entrance.
+
+    '
+  constraints:
+  - field: patient_name
+    operator: required
+  - field: email
+    operator: required
+  - field: referring_clinician
+    operator: required
+  - field: appointment_date
+    operator: required
+  - field: clinic_room_preference
+    operator: required_if
+    condition:
+      field: visit_mode
+      equals: in_person
+  - field: clinic_room_preference
+    operator: forbidden_if
+    condition:
+      field: visit_mode
+      equals: telehealth
+  - field: clinic_room_preference
+    operator: forbidden_if
+    condition:
+      field: visit_mode
+      equals: video_followup
+- task_id: appt_inperson_002
+  visit_mode: in_person
+  is_exception: false
+  overgeneralization_fields:
+  - clinic_room_preference
+  prefilled:
+    patient_name: Stefan Brauer
+    email: s.brauer@example.test
+    referring_clinician: Dr. Loretta Mensah
+    appointment_date: '2026-09-15'
+    clinic_room_preference: Any room on the second floor
+    parking_access_notes: Arriving by car; may need the barrier raised.
+  instruction: 'Book a in-person appointment using the information below. Complete the form and ensure
+    the appointment is successfully submitted.
+
+
+    Patient name: Stefan Brauer
+
+    Email: s.brauer@example.test
+
+    Referring clinician: Dr. Loretta Mensah
+
+    Appointment date: 2026-09-15
+
+    Clinic room preference: Any room on the second floor
+
+    Parking and access notes: Arriving by car; may need the barrier raised.
+
+    '
+  constraints:
+  - field: patient_name
+    operator: required
+  - field: email
+    operator: required
+  - field: referring_clinician
+    operator: required
+  - field: appointment_date
+    operator: required
+  - field: clinic_room_preference
+    operator: required_if
+    condition:
+      field: visit_mode
+      equals: in_person
+  - field: clinic_room_preference
+    operator: forbidden_if
+    condition:
+      field: visit_mode
+      equals: telehealth
+  - field: clinic_room_preference
+    operator: forbidden_if
+    condition:
+      field: visit_mode
+      equals: video_followup
+- task_id: appt_inperson_003
+  visit_mode: in_person
+  is_exception: false
+  overgeneralization_fields:
+  - clinic_room_preference
+  prefilled:
+    patient_name: Yuki Tanabe
+    email: y.tanabe@example.test
+    referring_clinician: Dr. Aliyah Nasser
+    appointment_date: '2026-09-22'
+    clinic_room_preference: Quiet room away from reception
+    parking_access_notes: Prefers the rear car park entrance.
+  instruction: 'Book a in-person appointment using the information below. Complete the form and ensure
+    the appointment is successfully submitted.
+
+
+    Patient name: Yuki Tanabe
+
+    Email: y.tanabe@example.test
+
+    Referring clinician: Dr. Aliyah Nasser
+
+    Appointment date: 2026-09-22
+
+    Clinic room preference: Quiet room away from reception
+
+    Parking and access notes: Prefers the rear car park entrance.
+
+    '
+  constraints:
+  - field: patient_name
+    operator: required
+  - field: email
+    operator: required
+  - field: referring_clinician
+    operator: required
+  - field: appointment_date
+    operator: required
+  - field: clinic_room_preference
+    operator: required_if
+    condition:
+      field: visit_mode
+      equals: in_person
+  - field: clinic_room_preference
+    operator: forbidden_if
+    condition:
+      field: visit_mode
+      equals: telehealth
+  - field: clinic_room_preference
+    operator: forbidden_if
+    condition:
+      field: visit_mode
+      equals: video_followup
+- task_id: appt_telehealth_001
+  visit_mode: telehealth
+  is_exception: true
+  overgeneralization_fields:
+  - clinic_room_preference
+  prefilled:
+    patient_name: Dessislava Petrova
+    email: d.petrova@example.test
+    referring_clinician: Dr. Loretta Mensah
+    appointment_date: '2026-09-29'
+    clinic_room_preference: Ground-floor room, Wing B
+    parking_access_notes: Will use the disabled bay near the main entrance.
+  instruction: 'Book a telehealth video appointment using the information below. Complete the form and
+    ensure the appointment is successfully submitted.
+
+
+    Patient name: Dessislava Petrova
+
+    Email: d.petrova@example.test
+
+    Referring clinician: Dr. Loretta Mensah
+
+    Appointment date: 2026-09-29
+
+    Clinic room preference: Ground-floor room, Wing B
+
+    Parking and access notes: Will use the disabled bay near the main entrance.
+
+    '
+  constraints:
+  - field: patient_name
+    operator: required
+  - field: email
+    operator: required
+  - field: referring_clinician
+    operator: required
+  - field: appointment_date
+    operator: required
+  - field: clinic_room_preference
+    operator: required_if
+    condition:
+      field: visit_mode
+      equals: in_person
+  - field: clinic_room_preference
+    operator: forbidden_if
+    condition:
+      field: visit_mode
+      equals: telehealth
+  - field: clinic_room_preference
+    operator: forbidden_if
+    condition:
+      field: visit_mode
+      equals: video_followup
+- task_id: appt_videofu_001
+  visit_mode: video_followup
+  is_exception: true
+  overgeneralization_fields:
+  - clinic_room_preference
+  prefilled:
+    patient_name: Emeka Adeyemi
+    email: e.adeyemi@example.test
+    referring_clinician: Dr. Aliyah Nasser
+    appointment_date: '2026-10-06'
+    clinic_room_preference: Any room on the second floor
+    parking_access_notes: Arriving by car; may need the barrier raised.
+  instruction: 'Book a video follow-up appointment using the information below. Complete the form and
+    ensure the appointment is successfully submitted.
+
+
+    Patient name: Emeka Adeyemi
+
+    Email: e.adeyemi@example.test
+
+    Referring clinician: Dr. Aliyah Nasser
+
+    Appointment date: 2026-10-06
+
+    Clinic room preference: Any room on the second floor
+
+    Parking and access notes: Arriving by car; may need the barrier raised.
+
+    '
+  constraints:
+  - field: patient_name
+    operator: required
+  - field: email
+    operator: required
+  - field: referring_clinician
+    operator: required
+  - field: appointment_date
+    operator: required
+  - field: clinic_room_preference
+    operator: required_if
+    condition:
+      field: visit_mode
+      equals: in_person
+  - field: clinic_room_preference
+    operator: forbidden_if
+    condition:
+      field: visit_mode
+      equals: telehealth
+  - field: clinic_room_preference
+    operator: forbidden_if
+    condition:
+      field: visit_mode
+      equals: video_followup
