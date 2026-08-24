@@ -120,3 +120,67 @@ dropped and not repaired until it passes.**
   and the mechanism account is wrong outside billing.
 
 Any of these is reportable and none is a reason to redesign the families.
+
+---
+
+# OUTCOME (appended after running; the design above was not altered)
+
+**The mechanism did not replicate in either new family. Predictions 2 and 4
+failed.** Recorded here rather than in a commit message because the frozen
+design is where the falsification belongs.
+
+| family | 1rule dark | 2rule dark | 2rule + count | 2rule explicit |
+|---|---|---|---|---|
+| travel_form | 20/20 (100%) | 20/20 (100%) | 20/20 (100%) | 20/20 (100%) |
+| claim_form | 20/20 (100%) | 20/20 (100%) | 17/20 (85%) | 20/20 (100%) |
+| billing_form *(ref)* | 20/20 (100%) | 46/80 (57%) | 65/80 (81%) | 19/20 (95%) |
+| vehicle_form *(ref)* | 18/20 (90%) | 7/20 (35%) | — | 20/20 (100%) |
+
+- **P1 (one hidden rule is recoverable under `Error.`) — HELD.** 100% in both.
+- **P2 (two rules collapse recovery in the dark) — FAILED.** No drop at all,
+  p=1.00 in both families.
+- **P3 (the count restores recovery) — NOT TESTABLE.** Nothing to restore.
+  claim_form's count arm is nominally *lower* (85% vs 100%, p=0.23), which at
+  this n is noise, not a reversal.
+- **P4 (the count reduces reversions) — FAILED.** Reversions are zero in
+  every cell of both families.
+
+## Why: the precondition was never met
+
+Both sanity gates passed, so neither availability nor solvability explains
+this. The diagnostic that does:
+
+| family | repair done in ONE batch | submits mid-repair |
+|---|---|---|
+| travel_form 2rule dark | 19/20 (95%) | 0.05 |
+| claim_form 2rule dark | 20/20 (100%) | 0.00 |
+| billing_form 2rule dark *(ref)* | 2% | 1.73 |
+
+The mechanism requires a correct-but-incomplete repair to be **submitted** and
+returned an identical error. In these families agents clear both fields before
+submitting at all, so that moment never occurs. The families are therefore not
+evidence against the mechanism — they are evidence that it has a structural
+precondition that was not previously identified as necessary.
+
+## What this costs the claim
+
+The generality claim is now **narrower and must be stated that way**: the
+collapse is not a property of "two hidden rules" but of "two hidden rules that
+are discovered *sequentially*". Whether they are discovered sequentially
+depends on task structure, and the design above did not control it.
+
+Reading the four families together, the difference looks structural rather than
+semantic. Where the collapse appears, rule A is a **multi-field group** that
+feels complete on its own — three shipping fields — so the agent submits after
+finishing it and only then notices rule B. Where it does not appear, rule A and
+rule B are two single fields in one obvious semantic group ("the return leg",
+"the medical episode"), which the agent clears together. `vehicle_form` is the
+informative middle case: a single-field rule A that nonetheless collapsed,
+because there the second field (notes) sits outside rule A's semantic group.
+
+**That hypothesis is post-hoc.** It was formed after seeing this result and is
+recorded here as a hypothesis, not a finding. Testing it needs a family where
+rule A and rule B are deliberately placed in *different* semantic groups while
+everything else is held constant — and any such run must be reported as a
+design corrected in response to this outcome, not as an independent
+replication.
