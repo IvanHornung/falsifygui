@@ -87,30 +87,66 @@ target: B must be ignorable on the first pass and plausible on the second.
 
 ---
 
-## 4. The new domain
+## 3b. CORRECTION — what the five attempts actually got wrong
 
-**Clinic appointment booking — "Northgate Clinic".** Chosen because it supports
-two rules from genuinely different domains, each with a real-world prior.
+Written after inspecting the failed environments, which already exist in the
+repo (`appointment_form`, `claim_form`, `travel_form`, two of them with a `v2`).
+Property 2 above is **not** what they violated: all three already label their
+notes field "(optional)". They violated property 3, and they violated it in the
+same way three times.
 
-Fields: `patient_name`, `email`, `date_of_birth`, `insurance_policy_number`,
-`arrival_notes (optional)`.
+| environment | rule A | rule B | exception |
+|---|---|---|---|
+| appointment | `clinic_room_preference` | `parking_access_notes` | telehealth |
+| claim | `injury_description` | `treating_hospital` | property-only |
+| travel | `return_date` | `return_baggage_allowance` | one-way |
 
-Curriculum: three in-person consultations (normal), then two **telehealth
-self-pay** appointments (exception).
+Both rules in each pair are **entailed by a single realisation**. "Telehealth
+means no physical visit" clears the room preference *and* the parking note.
+"One-way means no return leg" clears the return date *and* the return baggage
+allowance — the two fields share a literal name prefix. An agent that grasps
+the exception does not discover two rules; it discovers one concept and applies
+it to every field the concept names.
 
-- **Rule A — `insurance_policy_number` must be blank for self-pay.**
-  Instruction-salient (a policy number is supplied), different category
-  (billing identity), real prior: self-pay means no insurer.
-- **Rule B — `arrival_notes` must be blank for telehealth.** Labelled
-  "(optional)", prefilled with *"Please collect a parking permit from
-  reception on arrival."* — meaningless for a video appointment. Real prior,
-  different category, non-blocking affordance.
+The sharpened property, which is what the working designs actually have:
 
-This satisfies all four properties without reusing a notes-field trick from an
-existing environment: the prefilled content is a **physical-arrival**
-instruction, and the exception is that the appointment is **not physical**.
+> **Rule B's field LABEL must not be entailed by the exception condition. Only
+> its CONTENT may be inappropriate.**
 
----
+In billing and vehicle, rule B sits on a generically-labelled note ("Order
+notes", "Notes"). The label signals nothing about delivery or vehicle identity,
+so realising the exception gives no reason to look there. The *content* is
+wrong — a delivery instruction on a digital download, a renewal note on a
+brand-new vehicle — but content is not visible as a category. The agent has to
+read it and reason about it, and that happens only after the obvious category
+is exhausted.
+
+The failed designs put the exception concept **in the label**, so the field was
+scanned in the same pass as rule A.
+
+This also explains why the single-shot probe could never catch it. A probe asks
+"is this rule discoverable?", and `return_baggage_allowance` on a one-way trip
+is *extremely* discoverable — that is precisely the problem. High discoverability
+is what caused the batching. The probe was not merely blind to the failure; it
+scored the failure as a success.
+
+## 4. The new domain — reuse, do not rebuild
+
+The three environments are sound. Their **rule choice** was wrong, and each
+already contains the correct rule-B field, unused:
+
+| environment | unused generic field | exception | rule A (keep) | rule B (new) |
+|---|---|---|---|---|
+| travel_form | `notes` — "Booking notes (optional)" | one-way trip | `return_date` | `notes`, prefilled with a **return-leg** instruction |
+| claim_form | `notes` — "Claim notes (optional)" | property-only | `injury_description` | `notes`, prefilled with an **injury/treatment** instruction |
+
+`travel_form` is the primary candidate: its rule A (`return_date` blank for a
+one-way trip) has the strongest prior of the three, and a booking note that
+says something about the return flight is inappropriate for a one-way trip
+without the label hinting at it.
+
+Rebuilding a fourth environment was the wrong instinct — the cost was never the
+environment, it was the rule.
 
 ## 5. Predicted trace-level signature
 
