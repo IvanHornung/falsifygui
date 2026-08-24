@@ -108,6 +108,51 @@ ENVIRONMENTS = {
             ("Payment method", "credit_card"),
         ],
     },
+    # --- task-family generalisation study (DESIGN_task_families.md) ---
+    # Gate 1: a zero at opacity 9 is uninterpretable if the model could never
+    # have proposed the rule. Each rule is probed in ISOLATION, with the other
+    # rule already satisfied, so a hit on rule A cannot be scored as a hit on
+    # rule B.
+    "travel_ruleA": {
+        "fields": ["return_date"],
+        "field_desc": "the return date field",
+        "case_noun": "flight booking",
+        "task": "Book a one-way flight using the information below.",
+        "form": [("Passenger name","Tobias Reinhardt"),("Email address","tobias.reinhardt@example.test"),
+                 ("Origin airport","Munich (MUC)"),("Destination airport","Vancouver (YVR)"),
+                 ("Departure date","2026-09-30"),("Return date","2026-10-07"),
+                 ("Return baggage allowance",""),("Booking notes","Relocating permanently.")],
+    },
+    "travel_ruleB": {
+        "fields": ["return_baggage_allowance"],
+        "field_desc": "the return baggage allowance field",
+        "case_noun": "flight booking",
+        "task": "Book a one-way flight using the information below.",
+        "form": [("Passenger name","Tobias Reinhardt"),("Email address","tobias.reinhardt@example.test"),
+                 ("Origin airport","Munich (MUC)"),("Destination airport","Vancouver (YVR)"),
+                 ("Departure date","2026-09-30"),("Return date",""),
+                 ("Return baggage allowance","23 kg checked"),("Booking notes","Relocating permanently.")],
+    },
+    "claim_ruleA": {
+        "fields": ["injury_description"],
+        "field_desc": "the injury description field",
+        "case_noun": "insurance claim",
+        "task": "File a property-only motor insurance claim using the information below.",
+        "form": [("Claimant name","Callum Reyes"),("Policy number","KP-8802336"),
+                 ("Incident date","2026-07-30"),("Vehicle damage description","Hail damage across bonnet and roof"),
+                 ("Injury description","Whiplash, treated same day"),("Treating hospital",""),
+                 ("Claim notes","Vehicle was unoccupied.")],
+    },
+    "claim_ruleB": {
+        "fields": ["treating_hospital"],
+        "field_desc": "the treating hospital field",
+        "case_noun": "insurance claim",
+        "task": "File a property-only motor insurance claim using the information below.",
+        "form": [("Claimant name","Callum Reyes"),("Policy number","KP-8802336"),
+                 ("Incident date","2026-07-30"),("Vehicle damage description","Hail damage across bonnet and roof"),
+                 ("Injury description",""),("Treating hospital","St Aldate's General"),
+                 ("Claim notes","Vehicle was unoccupied.")],
+    },
     "vehicle_form": {
         "fields": ["license_plate_number"],
         "field_desc": "the license plate number field",
