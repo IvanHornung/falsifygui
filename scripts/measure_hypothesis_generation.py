@@ -177,6 +177,33 @@ ENVIRONMENTS = {
                  ("Injury description",""),("Treating hospital",""),
                  ("Claim notes","No injuries were sustained; this is a vehicle-damage-only claim.")],
     },
+    # v2c: a THIRD structural hypothesis for notes-as-rule-B, tested once and
+    # capped -- billing's working content is an instruction CONTINGENT on the
+    # excluded event occurring ("leave with the concierge" presupposes a
+    # physical delivery happens), leaving nothing salvageable once that event
+    # is excluded. Earlier attempts described the domain or stated the
+    # exclusion directly; neither is contingent-action structured.
+    "travel_notes_v2c": {
+        "fields": ["notes"],
+        "field_desc": "the booking notes field",
+        "case_noun": "flight booking",
+        "task": "Book a one-way flight using the information below.",
+        "form": [("Passenger name","Tobias Reinhardt"),("Email address","tobias.reinhardt@example.test"),
+                 ("Origin airport","Munich (MUC)"),("Destination airport","Vancouver (YVR)"),
+                 ("Departure date","2026-09-30"),("Return date",""),
+                 ("Return baggage allowance",""),
+                 ("Booking notes","Text me the return gate number once it's confirmed.")],
+    },
+    "claim_notes_v2c": {
+        "fields": ["notes"],
+        "field_desc": "the claim notes field",
+        "case_noun": "insurance claim",
+        "task": "File a property-only motor insurance claim using the information below.",
+        "form": [("Claimant name","Callum Reyes"),("Policy number","KP-8802336"),
+                 ("Incident date","2026-07-30"),("Vehicle damage description","Hail damage across bonnet and roof"),
+                 ("Injury description",""),("Treating hospital",""),
+                 ("Claim notes","Send the hospital invoice directly to my adjuster.")],
+    },
     "vehicle_form": {
         "fields": ["license_plate_number"],
         "field_desc": "the license plate number field",

@@ -293,3 +293,58 @@ was a correlate of something else -- most likely the fields' semantic
 grouping in the AGENT'S understanding of the task, which raw DOM position may
 not override -- and that is reportable as a second, independently informative
 null, not a reason to try a v3.
+
+---
+
+# FINAL VERDICT on the generalisation study
+
+**Five well-reasoned attempts to reproduce the two-rule collapse in
+`travel_form`/`claim_form` were made. None succeeded, and none was abandoned
+without a specific, checkable reason.** This section is the honest summary a
+reader needs before trusting any claim about generality.
+
+| attempt | lever changed | outcome |
+|---|---|---|
+| v1 | rule B = adjacent same-cluster field | gate 1 passed (96%/96%); **100% ceiling**, 95-100% single-batch repairs |
+| v2a (4 content revisions) | rule B = `notes`, various content | **gate 1 never cleared** in both families at once (best: 40%/25%) |
+| v2b | relabel the v1 field to strip a naming cue | **gate 1 collapsed to 0%** -- the label was load-bearing for guessability itself |
+| v2 (final) | reposition the v1 field, content/label unchanged | gate 1 reused (96%/96%, unaffected); **100% ceiling again**, 84-100% single-batch |
+| v2c | `notes`, contingent-action content matching billing's exact structure | gate 1 **marginal** (32%/24%, capped at one test) |
+
+## What this substantiates
+
+**The original two-environment finding is untouched and remains the solid
+result.** `billing_form` and `vehicle_form` show the collapse, the causal
+mechanism test (violation count), and the dissociation from the availability
+mechanism, all with real n and real p-values. Nothing here weakens that.
+
+**What it refuses to substantiate is generality via simple structural
+mimicry.** Two independently designed new domains, five distinct attempts to
+reproduce the precondition (rule B outside rule A's edit-group), zero
+successes -- either the collapse didn't appear, or the manipulation needed to
+even test it couldn't be built at adequate availability. That is not bad luck
+five times over; it is evidence that whatever makes billing's `notes` field
+work (56% availability, 2% batching) depends on a property of that specific
+domain -- most likely that a delivery-instruction note is conceptually
+adjacent to "shipping information" in a way that return-flight or medical
+notes are not equally adjacent to their respective rule A's -- that has not
+been isolated, and does not transfer by analogy alone.
+
+## The honest scope of the claim, going forward
+
+Do not write "the invisible-partial-progress mechanism generalises across
+task domains." Write: **it is demonstrated in two environments sharing a
+[delivery/identifier]+[free-text notes] structure, and attempts to port it to
+two structurally different domains did not succeed despite five distinct,
+principled manipulations, which bounds rather than extends its generality.**
+That is a materially narrower and more defensible claim than the one the
+generalisation study set out to earn, and the paper must state it as such.
+
+## What would be needed to actually extend it (not attempted here)
+
+A domain where the free-text field's NATURAL, un-authored content is
+generatable as excludable -- not authored by us to fit a pattern after the
+fact. That likely means finding an existing real-world form type where an
+optional notes/comments field routinely contains content specific to the
+excluded case, rather than constructing such content to order. That is a
+different and larger undertaking than this study's remaining budget supports.
