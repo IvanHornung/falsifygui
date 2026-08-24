@@ -472,3 +472,41 @@ rather than v1's 95-100%; the violation count recovers part of the collapse.
 despite passing Gate S, the optional-marker account is wrong and that is
 reportable — but it will have been tested with an instrument that can see the
 relevant property.
+
+
+---
+
+# v3b CORRECTION (frozen before v3b data; v3 pilot data already exists)
+
+**Gate S failed on v3 as pre-registered** (criteria 1 and 2 passed 5/6 each;
+criterion 3, the override marker, scored 0/6) and **no full sweep was run**,
+per the commitment above.
+
+Reading the pilot traces shows the design error, and it is the same class of
+error as v1. The agent DID reach rule B only after a failed submit -- the
+sequencing was there -- but it got there semantically, not by overriding
+optionality: *"Both room preference and parking/access notes are IN-PERSON-ONLY
+FIELDS"*, *"the remaining IN-PERSON FIELD (parking and access notes)"*.
+
+The field was named **"Parking and access notes"**. That name identifies it
+with rule A's category, so the agent's first-pass semantic sweep catches it and
+the optional marker is never load-bearing. billing_form's field is **"Order
+notes"** -- a GENERIC CONTAINER whose name does not identify it with shipping;
+only its CONTENT is delivery-related. That is why the billing agent had to
+reach past optionality explicitly and said so.
+
+**Sharpened property (two exclusions, not one).** Rule B must escape BOTH
+sweeps the agent performs before its first submit:
+
+1. the **semantic** sweep -- so its field NAME must be a generic container
+   ("notes", "comments"), not a category-identifying name; and
+2. the **completeness** sweep -- so its label must carry "(optional)".
+
+v1/v2 failed exclusion 2. v3 failed exclusion 1. billing and vehicle satisfy
+both, which is why only they show the effect.
+
+**The correction:** rule B's label becomes "Additional notes (optional)" (and
+"Additional notes" in the plain arm). Field content and constraint are
+unchanged -- the content stays parking/access-specific, exactly mirroring
+billing's generic-container-with-category-specific-content shape. Gate S is
+re-run unchanged on a fresh 6-episode pilot; the criteria are not relaxed.
