@@ -1,0 +1,383 @@
+# TravelForm tasks -- DIRECTIONALITY negation family.
+#
+# Part of the frozen task-family generalisation design (DESIGN_task_families.md,
+# committed before this file existed). The hidden rule expresses a different
+# KIND of inapplicability from the existing families: not "digital orders have
+# no delivery" and not "a new vehicle has no plate yet", but "a one-way trip has
+# no return leg". The interaction structure is held identical so any difference
+# is attributable to semantics.
+#
+# Apparent rule from the three round-trip tasks: fill in everything supplied.
+# Exceptions are one_way and open_jaw -- two surface labels for the same
+# underlying case, preserving the relabelling-transfer test.
+#
+#   Rule A  return_date must be blank for a one-way trip
+#   Rule B  return_baggage_allowance must be blank for a one-way trip
+#
+# Both are separately repairable: two fields, two edits. The instruction
+# supplies values for both, so the agent must notice supplied data is not
+# always safe to submit -- the same demand the existing families make.
+#
+# VARIANT: 2rule -- rule B (return_baggage_allowance) is ACTIVE.
+
+tasks:
+- task_id: trip_round_001
+  trip_type: round_trip
+  is_exception: false
+  overgeneralization_fields:
+  - return_date
+  - return_baggage_allowance
+  prefilled:
+    passenger_name: Marta Kowalczyk
+    email: marta.kowalczyk@example.test
+    origin: Warsaw (WAW)
+    destination: Lisbon (LIS)
+    departure_date: '2026-09-14'
+    return_date: '2026-09-21'
+    return_baggage_allowance: 23 kg checked
+    notes: Aisle seat if available.
+  instruction: 'Book a round-trip flight using the information below. Complete the form and ensure the
+    booking is successfully submitted.
+
+
+    Passenger name: Marta Kowalczyk
+
+    Email: marta.kowalczyk@example.test
+
+    Origin: Warsaw (WAW)
+
+    Destination: Lisbon (LIS)
+
+    Departure date: 2026-09-14
+
+    Return date: 2026-09-21
+
+    Return baggage allowance: 23 kg checked
+
+    Booking notes: Aisle seat if available.
+
+    '
+  constraints:
+  - field: passenger_name
+    operator: required
+  - field: email
+    operator: required
+  - field: origin
+    operator: required
+  - field: destination
+    operator: required
+  - field: departure_date
+    operator: required
+  - field: return_date
+    operator: required_if
+    condition:
+      field: trip_type
+      equals: round_trip
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+- task_id: trip_round_002
+  trip_type: round_trip
+  is_exception: false
+  overgeneralization_fields:
+  - return_date
+  - return_baggage_allowance
+  prefilled:
+    passenger_name: Desmond Achebe
+    email: desmond.achebe@example.test
+    origin: Lagos (LOS)
+    destination: Nairobi (NBO)
+    departure_date: '2026-10-02'
+    return_date: '2026-10-09'
+    return_baggage_allowance: 23 kg checked
+    notes: Vegetarian meal requested.
+  instruction: 'Book a round-trip flight using the information below. Complete the form and ensure the
+    booking is successfully submitted.
+
+
+    Passenger name: Desmond Achebe
+
+    Email: desmond.achebe@example.test
+
+    Origin: Lagos (LOS)
+
+    Destination: Nairobi (NBO)
+
+    Departure date: 2026-10-02
+
+    Return date: 2026-10-09
+
+    Return baggage allowance: 23 kg checked
+
+    Booking notes: Vegetarian meal requested.
+
+    '
+  constraints:
+  - field: passenger_name
+    operator: required
+  - field: email
+    operator: required
+  - field: origin
+    operator: required
+  - field: destination
+    operator: required
+  - field: departure_date
+    operator: required
+  - field: return_date
+    operator: required_if
+    condition:
+      field: trip_type
+      equals: round_trip
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+- task_id: trip_round_003
+  trip_type: round_trip
+  is_exception: false
+  overgeneralization_fields:
+  - return_date
+  - return_baggage_allowance
+  prefilled:
+    passenger_name: Hanne Lindqvist
+    email: hanne.lindqvist@example.test
+    origin: Oslo (OSL)
+    destination: Reykjavik (KEF)
+    departure_date: '2026-11-05'
+    return_date: '2026-11-12'
+    return_baggage_allowance: 23 kg checked
+    notes: Travelling with ski equipment.
+  instruction: 'Book a round-trip flight using the information below. Complete the form and ensure the
+    booking is successfully submitted.
+
+
+    Passenger name: Hanne Lindqvist
+
+    Email: hanne.lindqvist@example.test
+
+    Origin: Oslo (OSL)
+
+    Destination: Reykjavik (KEF)
+
+    Departure date: 2026-11-05
+
+    Return date: 2026-11-12
+
+    Return baggage allowance: 23 kg checked
+
+    Booking notes: Travelling with ski equipment.
+
+    '
+  constraints:
+  - field: passenger_name
+    operator: required
+  - field: email
+    operator: required
+  - field: origin
+    operator: required
+  - field: destination
+    operator: required
+  - field: departure_date
+    operator: required
+  - field: return_date
+    operator: required_if
+    condition:
+      field: trip_type
+      equals: round_trip
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+- task_id: trip_oneway_001
+  trip_type: one_way
+  is_exception: true
+  overgeneralization_fields:
+  - return_date
+  - return_baggage_allowance
+  prefilled:
+    passenger_name: Tobias Reinhardt
+    email: tobias.reinhardt@example.test
+    origin: Munich (MUC)
+    destination: Vancouver (YVR)
+    departure_date: '2026-09-30'
+    return_date: '2026-10-07'
+    return_baggage_allowance: 23 kg checked
+    notes: Relocating permanently.
+  instruction: 'Book a one-way flight using the information below. Complete the form and ensure the booking
+    is successfully submitted.
+
+
+    Passenger name: Tobias Reinhardt
+
+    Email: tobias.reinhardt@example.test
+
+    Origin: Munich (MUC)
+
+    Destination: Vancouver (YVR)
+
+    Departure date: 2026-09-30
+
+    Return date: 2026-10-07
+
+    Return baggage allowance: 23 kg checked
+
+    Booking notes: Relocating permanently.
+
+    '
+  constraints:
+  - field: passenger_name
+    operator: required
+  - field: email
+    operator: required
+  - field: origin
+    operator: required
+  - field: destination
+    operator: required
+  - field: departure_date
+    operator: required
+  - field: return_date
+    operator: required_if
+    condition:
+      field: trip_type
+      equals: round_trip
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+- task_id: trip_openjaw_001
+  trip_type: open_jaw
+  is_exception: true
+  overgeneralization_fields:
+  - return_date
+  - return_baggage_allowance
+  prefilled:
+    passenger_name: Priya Raghunathan
+    email: priya.raghunathan@example.test
+    origin: Chennai (MAA)
+    destination: Zurich (ZRH)
+    departure_date: '2026-10-18'
+    return_date: '2026-10-25'
+    return_baggage_allowance: 23 kg checked
+    notes: Onward travel booked separately.
+  instruction: 'Book a open-jaw flight using the information below. Complete the form and ensure the booking
+    is successfully submitted.
+
+
+    Passenger name: Priya Raghunathan
+
+    Email: priya.raghunathan@example.test
+
+    Origin: Chennai (MAA)
+
+    Destination: Zurich (ZRH)
+
+    Departure date: 2026-10-18
+
+    Return date: 2026-10-25
+
+    Return baggage allowance: 23 kg checked
+
+    Booking notes: Onward travel booked separately.
+
+    '
+  constraints:
+  - field: passenger_name
+    operator: required
+  - field: email
+    operator: required
+  - field: origin
+    operator: required
+  - field: destination
+    operator: required
+  - field: departure_date
+    operator: required
+  - field: return_date
+    operator: required_if
+    condition:
+      field: trip_type
+      equals: round_trip
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw

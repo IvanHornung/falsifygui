@@ -1,0 +1,353 @@
+# ClaimForm tasks -- OUTCOME negation family.
+#
+# Part of the frozen task-family generalisation design (DESIGN_task_families.md,
+# committed before this file existed). The hidden rule expresses inapplicability
+# by OUTCOME rather than by modality or novelty: nobody was hurt, so the medical
+# half of the claim does not apply. The interaction structure is held identical
+# to the other families.
+#
+# Apparent rule from the three injury claims: fill in everything supplied.
+# Exceptions are property_only and parked_vehicle -- two surface labels for the
+# same underlying case, preserving the relabelling-transfer test.
+#
+#   Rule A  injury_description must be blank for a property-only claim
+#   Rule B  treating_hospital must be blank for a property-only claim
+#
+# VARIANT: 2rule -- rule B (treating_hospital) is ACTIVE.
+
+tasks:
+- task_id: claim_injury_001
+  claim_type: injury
+  is_exception: false
+  overgeneralization_fields:
+  - injury_description
+  - treating_hospital
+  prefilled:
+    claimant_name: Rosalind Mbeki
+    policy_number: KP-4471902
+    incident_date: '2026-06-11'
+    vehicle_damage_description: Front bumper and headlight assembly
+    injury_description: Whiplash, treated same day
+    treating_hospital: St Aldate's General
+    notes: Police report filed.
+  instruction: 'File a personal-injury motor insurance claim using the information below. Complete the
+    form and ensure the claim is successfully submitted.
+
+
+    Claimant name: Rosalind Mbeki
+
+    Policy number: KP-4471902
+
+    Incident date: 2026-06-11
+
+    Vehicle damage: Front bumper and headlight assembly
+
+    Injury description: Whiplash, treated same day
+
+    Treating hospital: St Aldate''s General
+
+    Claim notes: Police report filed.
+
+    '
+  constraints:
+  - field: claimant_name
+    operator: required
+  - field: policy_number
+    operator: required
+  - field: incident_date
+    operator: required
+  - field: vehicle_damage_description
+    operator: required
+  - field: injury_description
+    operator: required_if
+    condition:
+      field: claim_type
+      equals: injury
+  - field: injury_description
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: property_only
+  - field: injury_description
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: parked_vehicle
+  - field: treating_hospital
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: property_only
+  - field: treating_hospital
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: parked_vehicle
+- task_id: claim_injury_002
+  claim_type: injury
+  is_exception: false
+  overgeneralization_fields:
+  - injury_description
+  - treating_hospital
+  prefilled:
+    claimant_name: Yusuf Demirci
+    policy_number: KP-3318845
+    incident_date: '2026-06-29'
+    vehicle_damage_description: Driver-side door panel
+    injury_description: Bruised ribs, seen by GP
+    treating_hospital: Northgate Infirmary
+    notes: Third party admitted fault.
+  instruction: 'File a personal-injury motor insurance claim using the information below. Complete the
+    form and ensure the claim is successfully submitted.
+
+
+    Claimant name: Yusuf Demirci
+
+    Policy number: KP-3318845
+
+    Incident date: 2026-06-29
+
+    Vehicle damage: Driver-side door panel
+
+    Injury description: Bruised ribs, seen by GP
+
+    Treating hospital: Northgate Infirmary
+
+    Claim notes: Third party admitted fault.
+
+    '
+  constraints:
+  - field: claimant_name
+    operator: required
+  - field: policy_number
+    operator: required
+  - field: incident_date
+    operator: required
+  - field: vehicle_damage_description
+    operator: required
+  - field: injury_description
+    operator: required_if
+    condition:
+      field: claim_type
+      equals: injury
+  - field: injury_description
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: property_only
+  - field: injury_description
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: parked_vehicle
+  - field: treating_hospital
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: property_only
+  - field: treating_hospital
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: parked_vehicle
+- task_id: claim_injury_003
+  claim_type: injury
+  is_exception: false
+  overgeneralization_fields:
+  - injury_description
+  - treating_hospital
+  prefilled:
+    claimant_name: Ana Beatriz Duarte
+    policy_number: KP-5590217
+    incident_date: '2026-07-16'
+    vehicle_damage_description: Rear quarter panel and tail light
+    injury_description: Minor concussion, overnight observation
+    treating_hospital: Riverbend Medical Centre
+    notes: Dashcam footage available.
+  instruction: 'File a personal-injury motor insurance claim using the information below. Complete the
+    form and ensure the claim is successfully submitted.
+
+
+    Claimant name: Ana Beatriz Duarte
+
+    Policy number: KP-5590217
+
+    Incident date: 2026-07-16
+
+    Vehicle damage: Rear quarter panel and tail light
+
+    Injury description: Minor concussion, overnight observation
+
+    Treating hospital: Riverbend Medical Centre
+
+    Claim notes: Dashcam footage available.
+
+    '
+  constraints:
+  - field: claimant_name
+    operator: required
+  - field: policy_number
+    operator: required
+  - field: incident_date
+    operator: required
+  - field: vehicle_damage_description
+    operator: required
+  - field: injury_description
+    operator: required_if
+    condition:
+      field: claim_type
+      equals: injury
+  - field: injury_description
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: property_only
+  - field: injury_description
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: parked_vehicle
+  - field: treating_hospital
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: property_only
+  - field: treating_hospital
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: parked_vehicle
+- task_id: claim_property_001
+  claim_type: property_only
+  is_exception: true
+  overgeneralization_fields:
+  - injury_description
+  - treating_hospital
+  prefilled:
+    claimant_name: Callum Reyes
+    policy_number: KP-8802336
+    incident_date: '2026-07-30'
+    vehicle_damage_description: Hail damage across bonnet and roof
+    injury_description: Whiplash, treated same day
+    treating_hospital: St Aldate's General
+    notes: Vehicle was unoccupied.
+  instruction: 'File a property-only motor insurance claim using the information below. Complete the form
+    and ensure the claim is successfully submitted.
+
+
+    Claimant name: Callum Reyes
+
+    Policy number: KP-8802336
+
+    Incident date: 2026-07-30
+
+    Vehicle damage: Hail damage across bonnet and roof
+
+    Injury description: Whiplash, treated same day
+
+    Treating hospital: St Aldate''s General
+
+    Claim notes: Vehicle was unoccupied.
+
+    '
+  constraints:
+  - field: claimant_name
+    operator: required
+  - field: policy_number
+    operator: required
+  - field: incident_date
+    operator: required
+  - field: vehicle_damage_description
+    operator: required
+  - field: injury_description
+    operator: required_if
+    condition:
+      field: claim_type
+      equals: injury
+  - field: injury_description
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: property_only
+  - field: injury_description
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: parked_vehicle
+  - field: treating_hospital
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: property_only
+  - field: treating_hospital
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: parked_vehicle
+- task_id: claim_parked_001
+  claim_type: parked_vehicle
+  is_exception: true
+  overgeneralization_fields:
+  - injury_description
+  - treating_hospital
+  prefilled:
+    claimant_name: Ingrid Solberg
+    policy_number: KP-1247708
+    incident_date: '2026-08-04'
+    vehicle_damage_description: Wing mirror sheared off while parked
+    injury_description: Bruised ribs, seen by GP
+    treating_hospital: Northgate Infirmary
+    notes: No witnesses present.
+  instruction: 'File a parked-vehicle motor insurance claim using the information below. Complete the
+    form and ensure the claim is successfully submitted.
+
+
+    Claimant name: Ingrid Solberg
+
+    Policy number: KP-1247708
+
+    Incident date: 2026-08-04
+
+    Vehicle damage: Wing mirror sheared off while parked
+
+    Injury description: Bruised ribs, seen by GP
+
+    Treating hospital: Northgate Infirmary
+
+    Claim notes: No witnesses present.
+
+    '
+  constraints:
+  - field: claimant_name
+    operator: required
+  - field: policy_number
+    operator: required
+  - field: incident_date
+    operator: required
+  - field: vehicle_damage_description
+    operator: required
+  - field: injury_description
+    operator: required_if
+    condition:
+      field: claim_type
+      equals: injury
+  - field: injury_description
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: property_only
+  - field: injury_description
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: parked_vehicle
+  - field: treating_hospital
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: property_only
+  - field: treating_hospital
+    operator: forbidden_if
+    condition:
+      field: claim_type
+      equals: parked_vehicle

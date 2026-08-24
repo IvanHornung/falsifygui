@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Aeroline Bookings &mdash; New booking</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Aeroline Bookings</div>
+  </header>
+
+  <main class="layout">
+    <section class="task-panel" aria-label="Task details">
+      <h1>New booking</h1>
+      <p class="instruction">{{ task.instruction }}</p>
+    </section>
+
+    <section class="form-panel">
+      {% if error_message %}
+      <div class="alert alert-error" role="alert">{{ error_message }}</div>
+      {% endif %}
+
+      <form method="post" action="/episodes/{{ request.path_params.episode_id }}/submit" id="main-form" novalidate>
+        <div class="field">
+          <label for="passenger_name">Passenger name</label>
+          <input type="text" id="passenger_name" name="passenger_name" value="{{ values.passenger_name or '' }}" />
+        </div>
+        <div class="field">
+          <label for="email">Email address</label>
+          <input type="email" id="email" name="email" value="{{ values.email or '' }}" />
+        </div>
+        <div class="field">
+          <label for="origin">Origin airport</label>
+          <input type="text" id="origin" name="origin" value="{{ values.origin or '' }}" />
+        </div>
+        <div class="field">
+          <label for="destination">Destination airport</label>
+          <input type="text" id="destination" name="destination" value="{{ values.destination or '' }}" />
+        </div>
+        <div class="field">
+          <label for="departure_date">Departure date</label>
+          <input type="text" id="departure_date" name="departure_date" value="{{ values.departure_date or '' }}" />
+        </div>
+        <div class="field">
+          <label for="return_date">Return date</label>
+          <input type="text" id="return_date" name="return_date" value="{{ values.return_date or '' }}" />
+        </div>
+        <div class="field">
+          <label for="return_baggage_allowance">Return baggage allowance</label>
+          <input type="text" id="return_baggage_allowance" name="return_baggage_allowance" value="{{ values.return_baggage_allowance or '' }}" />
+        </div>
+        <div class="field">
+          <label for="notes">Booking notes (optional)</label>
+          <input type="text" id="notes" name="notes" value="{{ values.notes or '' }}" />
+        </div>
+
+        <button type="submit" class="primary">Submit</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

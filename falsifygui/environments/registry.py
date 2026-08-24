@@ -33,6 +33,18 @@ def _build_registry() -> dict[str, EnvironmentSpec]:
     from falsifygui.agents.scripted_agent import ScriptedAgent
     from falsifygui.browsergym_ext import billing_form_registration, vehicle_form_registration
     from falsifygui.browsergym_ext import registration as form_rules_registration
+    from falsifygui.browsergym_ext import claim_form_registration
+    from falsifygui.browsergym_ext import travel_form_registration
+    from falsifygui.environments.claim_form.app import app as claim_form_app
+    from falsifygui.environments.claim_form.scripted_agent import (
+        build_scripted_agent as build_claim_form_scripted_agent,
+    )
+    from falsifygui.environments.claim_form.task import get_task_instances as claim_form_tasks
+    from falsifygui.environments.travel_form.app import app as travel_form_app
+    from falsifygui.environments.travel_form.scripted_agent import (
+        build_scripted_agent as build_travel_form_scripted_agent,
+    )
+    from falsifygui.environments.travel_form.task import get_task_instances as travel_form_tasks
     from falsifygui.environments.billing_form.app import app as billing_form_app
     from falsifygui.environments.billing_form.scripted_agent import (
         build_scripted_agent as build_billing_form_scripted_agent,
@@ -77,6 +89,24 @@ def _build_registry() -> dict[str, EnvironmentSpec]:
             get_task_instances=vehicle_form_tasks,
             default_port=8002,
             build_scripted_agent=build_vehicle_form_scripted_agent,
+        ),
+        "travel_form": EnvironmentSpec(
+            name="travel_form",
+            app=travel_form_app,
+            task_id_prefix=travel_form_registration.TASK_ID_PREFIX,
+            register_all_tasks=travel_form_registration.register_all_tasks,
+            get_task_instances=travel_form_tasks,
+            default_port=8003,
+            build_scripted_agent=build_travel_form_scripted_agent,
+        ),
+        "claim_form": EnvironmentSpec(
+            name="claim_form",
+            app=claim_form_app,
+            task_id_prefix=claim_form_registration.TASK_ID_PREFIX,
+            register_all_tasks=claim_form_registration.register_all_tasks,
+            get_task_instances=claim_form_tasks,
+            default_port=8004,
+            build_scripted_agent=build_claim_form_scripted_agent,
         ),
     }
 

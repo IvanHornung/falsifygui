@@ -1,0 +1,41 @@
+experiment_name: taskfamily_claim_form_standard
+condition: standard
+seed: 42
+memory_mode: persistent
+
+environment:
+  name: claim_form
+  base_url: http://127.0.0.1:8004 # overridden per run
+  feedback_level: moderate
+  feedback_opacity: null # overridden per run via --set environment.feedback_opacity=N
+  reset_between_tasks: true
+
+# Task-family generalisation study -- see DESIGN_task_families.md (frozen
+# before these environments existed). Run with FALSIFYGUI_CLAIM_FORM_TASKS pointed at
+# configs/claim_form_tasks_1rule.yaml or ..._2rule.yaml. Everything held constant
+# with the billing and vehicle experiments: model, prompting conditions,
+# memory_mode persistent, max_steps 14, 5 replicates, same evaluation.
+tasks:
+  order_mode: fixed
+  order:
+    - claim_injury_001
+    - claim_injury_002
+    - claim_injury_003
+    - claim_property_001
+    - claim_parked_001
+
+agent:
+  type: llm
+  model_name: gemini-3.6-flash # overridden per run via --set agent.model_name=...
+  max_steps: 14
+  temperature: 0.0 # overridden per run via --set agent.temperature=N
+
+logging:
+  output_dir: outputs/taskfamily/claim_form/standard # overridden per run
+  save_html_snapshots: false
+  save_screenshots: false
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true
