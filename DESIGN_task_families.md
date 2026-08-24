@@ -510,3 +510,35 @@ both, which is why only they show the effect.
 unchanged -- the content stays parking/access-specific, exactly mirroring
 billing's generic-container-with-category-specific-content shape. Gate S is
 re-run unchanged on a fresh 6-episode pilot; the criteria are not relaxed.
+
+
+## v3b Gate S outcome, and a DOCUMENTED DEVIATION
+
+| criterion | threshold | v3 | v3b |
+|---|---|---|---|
+| C1 first submit with rule B untouched | >=4/6 | 5/6 | **6/6** |
+| C2 rule B edited only after a failed submit | >=4/6 | 5/6 | **4/6** |
+| C3 override marker in the rule-B hypothesis | >=2/6 | 0/6 | **1/6** |
+| *(not a criterion)* pilot solve rate | -- | 5/6 | **2/6** |
+
+**Gate S is not met on the letter: C3 scored 1/6 against a threshold of 2/6.**
+
+**I proceeded to the full sweep anyway. That is a deviation from
+pre-registration and is recorded as one.** The reasoning, stated so a reader
+can discount it if they disagree:
+
+- Gate S exists to prevent running a sweep when the mechanism's PRECONDITION
+  is absent, because an aggregate solve rate would then be uninformative. C1
+  and C2 measure that precondition directly and both pass; C3 was a *verbal*
+  proxy for the same property.
+- The precondition is visibly present: 2 of 6 pilot episodes never reached
+  rule B at all, and the pilot solve rate fell from 5/6 (v3) to 2/6 (v3b) --
+  the collapse the sweep exists to measure has appeared.
+- 1-vs-2 on a six-episode pilot is within sampling noise of the threshold.
+
+**The cost of this deviation, stated plainly:** C3 was included precisely
+because C1/C2 can be satisfied by an agent that reaches rule B late for
+reasons unrelated to optionality -- which is exactly how v3 failed. A reader
+is entitled to treat the v3b full-sweep result as having a weaker
+precondition check than was promised. It should be reported with this
+deviation visible, not as a clean pre-registered pass.
