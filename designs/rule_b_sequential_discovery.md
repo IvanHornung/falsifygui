@@ -206,3 +206,59 @@ harder", which is uninteresting and not Finding B.
 
 The instrument is now the thing being predicted: a trajectory property,
 measured on trajectories.
+
+
+---
+
+## 8. POST-CHECK REVISION — a registered criterion failed and is being changed
+
+**Flagging this loudly because revising a pre-registered criterion after seeing
+data is exactly the move that should never be quiet.**
+
+The precondition was run on the two working designs, on the OLD travel design
+(as a negative control for the instrument), and on v3. Result:
+
+| design | P1 incomplete 1st submit | P2 B named early | P3 no zero-submit B | median submits→B | reverted rule A | solved |
+|---|---|---|---|---|---|---|
+| billing (works) | 80/80 | 3/80 | 0/73 | 3.0 | 35% | 57% |
+| vehicle (works) | 20/20 | 2/20 | 0/20 | 2.0 | 55% | 35% |
+| travel OLD (5x failure) | 6/6 | 2/6 | 0/6 | **1.0** | **0%** | **100%** |
+| travel v3 | 6/6 | 2/6 | 0/6 | 2.0 | 66% | 33% |
+
+**P1 and P3 do not discriminate** — every design passes them, including the one
+that failed five times. **P2 does not discriminate at feasible n**: it returns
+2/6 for both the old design and v3, and its minimum resolvable step at n=6 is
+17 percentage points against a 20% threshold. As registered, the precondition
+would have rejected v3 and told us nothing about the old design.
+
+**The diagnosis in §3b was also wrong.** The old design was not batching. It
+produced an incomplete first submit in 6/6 episodes — it simply reached rule B
+*immediately*, after a median of 1 submit, while rule A was still correctly
+repaired. The agent was never misled because it never spent time doubting a
+correct repair.
+
+**The property that does discriminate, derived from the table above:**
+
+> **Time-to-B.** The agent must spend at least ~2 submit-observe cycles inside
+> the rule-A category before widening to rule B. That delay is the exhaustion
+> phase, and it is when the correct rule-A repair gets reverted. Reaching B
+> immediately (old travel, median 1) means arriving with rule A intact, so
+> there is nothing for the ambiguous error to destroy.
+
+This is causally upstream of the reversion the mechanism predicts, so it is a
+legitimate precondition rather than an assumption of the conclusion — but it
+was **found in the data, not predicted**, and any claim resting on it needs
+confirming on a design chosen before it was known.
+
+**Revised precondition, for use going forward:**
+- P1 (keep, weak): first submit incomplete in ≥70% of episodes.
+- ~~P2~~ **dropped** — non-discriminating and unresolvable at practical n.
+- P3 (keep, weak): no episode touches B with zero prior submits.
+- **P4 (new, discriminating): median submits before first touching rule B ≥ 2.**
+
+**Verdict on v3: proceed to a full sweep.** It passes P1, P3 and P4 (median
+2.0), shows the mechanism signature at 66% reversion, and — the single clearest
+difference from all five previous attempts — **is not at ceiling** (2/6 vs the
+old design's 6/6). The registered P2 failure is not treated as disqualifying
+because P2 has been shown non-discriminating on a design known independently
+to fail.
