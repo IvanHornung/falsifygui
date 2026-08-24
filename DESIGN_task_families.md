@@ -542,3 +542,53 @@ reasons unrelated to optionality -- which is exactly how v3 failed. A reader
 is entitled to treat the v3b full-sweep result as having a weaker
 precondition check than was promised. It should be reported with this
 deviation visible, not as a clean pre-registered pass.
+
+
+---
+
+# v3b OUTCOME — inconclusive, and why (not a clean null)
+
+| arm | rule B label | 1rule dark | 2rule dark | 2rule + count | 2rule explicit |
+|---|---|---|---|---|---|
+| optmarked | Additional notes **(optional)** | 14/20 (70%) | 12/20 (60%) | 12/20 (60%) | 20/20 (100%) |
+| plain | Additional notes | 13/20 (65%) | 10/20 (50%) | — | — |
+
+- collapse (optmarked): 70% -> 60%, **p=0.74** — not significant
+- count recovers: 60% -> 60%, **p=1.00** — no effect
+- optmarked vs plain @ 2rule dark: 60% vs 50%, **p=0.75** — **the marker makes no difference**
+
+## Why this cannot be read as a null of the optional-marker hypothesis
+
+**The 1-rule baseline is 70%, where every other family sits at 90-100%.**
+Diagnostic: of the 1-rule failures, **5/6 (optmarked) and 4/7 (plain) never
+cleared rule A at all.** Rule A (`clinic_room_preference` blank for telehealth)
+is itself hard for the agent to find in this environment. A depressed baseline
+leaves no headroom for a two-rule collapse to appear, so the comparison is
+underpowered by construction and its p-values say little either way.
+
+## The mistake, named
+
+Abolishing the availability gate was an over-correction. That gate was doing
+**two jobs**, and only one of them was wrong:
+
+1. **For rule B it was the wrong instrument** — a static one-shot probe cannot
+   observe whether a field is reached before or after the first submit. That
+   diagnosis stands.
+2. **For rule A it was the right instrument** — rule A *is* found on the first
+   pass, which is exactly what a static probe models. It was verifying that the
+   baseline would sit at ceiling. Removing it removed that guarantee.
+
+**The two rules need different validation instruments because they are found by
+different processes.** Rule A: static availability probe, must be ~100%. Rule B:
+trace-level sequencing gate. Neither substitutes for the other. No design in
+this study has yet applied both.
+
+## Honest status of the generalisation question
+
+Three substantial attempts (v1/v2, v3, v3b) have not established that the
+mechanism generalises beyond `billing_form` and `vehicle_form`. Each failure
+was diagnosed to a specific, different cause -- same-cluster rule B, wrong
+validation instrument, category-identifying field name, and now a rule-A
+availability floor. None of those is evidence against the mechanism; all are
+evidence that reproducing its preconditions in a fresh domain is harder than
+anticipated and has not yet been achieved.
