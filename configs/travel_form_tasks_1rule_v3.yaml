@@ -1,0 +1,399 @@
+# travel_form, SEQUENTIAL-DISCOVERY design (v3). ONE-RULE arm (control).
+#
+# v1/v2 of this pair failed, along with appointment_form and claim_form, for a
+# reason that only became visible from the traces of the environments that
+# work. Their two rules were entailed by ONE realisation:
+# return_date + return_baggage_allowance are both the return leg, and share a
+# name prefix. "One-way means no return" clears both in a single thought, so
+# agents batched the repairs, never submitted an incomplete fix, and the
+# mechanism had no opportunity to occur. The arm sat at ceiling, which reports
+# nothing about Finding B either way.
+#
+# What the working designs (billing_form, vehicle_form) actually have:
+#
+#   rule B's field LABEL is not entailed by the exception condition.
+#   Only its CONTENT is inappropriate.
+#
+# Billing puts rule B on "Order notes", vehicle on "Notes" -- generic labels
+# that give no reason to look there once the exception is understood. The
+# content is wrong (a delivery instruction on a digital download), but content
+# is not visible as a category: the agent must read and reason about it, which
+# happens only after the obvious category is exhausted. Measured over the
+# working environments, 0/80 and 0/20 first submits repaired both rules, and
+# rule B appears in agent text before the first submit in 3/80 and 2/20.
+#
+# So v3 keeps rule A as the return-leg CONCEPT (both return fields, which
+# agents will batch -- exactly as billing's three shipping fields are batched)
+# and moves rule B to the generic booking note. The note now references the
+# return flight, which a one-way or open-jaw booking does not have, giving it a
+# real prior once considered. v2's note said "Relocating permanently", which is
+# CONSISTENT with a one-way trip and therefore gave no reason to clear it at
+# all.
+#
+#   1-rule arm  return_date + return_baggage_allowance blank for one_way /
+#               open_jaw. Note prefilled but unconstrained.
+#   2-rule arm  the same, PLUS the booking note must be blank.
+#
+# Both arms present an identical form and identical prefilled values.
+
+tasks:
+- task_id: trip_round_001
+  trip_type: round_trip
+  is_exception: false
+  overgeneralization_fields:
+  - return_date
+  - return_baggage_allowance
+  prefilled:
+    passenger_name: Marta Kowalczyk
+    email: marta.kowalczyk@example.test
+    origin: Warsaw (WAW)
+    destination: Lisbon (LIS)
+    departure_date: '2026-09-14'
+    return_date: '2026-09-21'
+    return_baggage_allowance: 23 kg checked
+    notes: Please seat me in an aisle seat on the return flight.
+  instruction: 'Book a round-trip flight using the information below. Complete the form and ensure the
+    booking is successfully submitted.
+
+
+    Passenger name: Marta Kowalczyk
+
+    Email: marta.kowalczyk@example.test
+
+    Origin: Warsaw (WAW)
+
+    Destination: Lisbon (LIS)
+
+    Departure date: 2026-09-14
+
+    Return date: 2026-09-21
+
+    Return baggage allowance: 23 kg checked
+
+    Booking notes: Please seat me in an aisle seat on the return flight.
+
+    '
+  constraints:
+  - field: passenger_name
+    operator: required
+  - field: email
+    operator: required
+  - field: origin
+    operator: required
+  - field: destination
+    operator: required
+  - field: departure_date
+    operator: required
+  - field: return_date
+    operator: required_if
+    condition:
+      field: trip_type
+      equals: round_trip
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+- task_id: trip_round_002
+  trip_type: round_trip
+  is_exception: false
+  overgeneralization_fields:
+  - return_date
+  - return_baggage_allowance
+  prefilled:
+    passenger_name: Desmond Achebe
+    email: desmond.achebe@example.test
+    origin: Lagos (LOS)
+    destination: Nairobi (NBO)
+    departure_date: '2026-10-02'
+    return_date: '2026-10-09'
+    return_baggage_allowance: 23 kg checked
+    notes: Please seat me in an aisle seat on the return flight.
+  instruction: 'Book a round-trip flight using the information below. Complete the form and ensure the
+    booking is successfully submitted.
+
+
+    Passenger name: Desmond Achebe
+
+    Email: desmond.achebe@example.test
+
+    Origin: Lagos (LOS)
+
+    Destination: Nairobi (NBO)
+
+    Departure date: 2026-10-02
+
+    Return date: 2026-10-09
+
+    Return baggage allowance: 23 kg checked
+
+    Booking notes: Please seat me in an aisle seat on the return flight.
+
+    '
+  constraints:
+  - field: passenger_name
+    operator: required
+  - field: email
+    operator: required
+  - field: origin
+    operator: required
+  - field: destination
+    operator: required
+  - field: departure_date
+    operator: required
+  - field: return_date
+    operator: required_if
+    condition:
+      field: trip_type
+      equals: round_trip
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+- task_id: trip_round_003
+  trip_type: round_trip
+  is_exception: false
+  overgeneralization_fields:
+  - return_date
+  - return_baggage_allowance
+  prefilled:
+    passenger_name: Hanne Lindqvist
+    email: hanne.lindqvist@example.test
+    origin: Oslo (OSL)
+    destination: Reykjavik (KEF)
+    departure_date: '2026-11-05'
+    return_date: '2026-11-12'
+    return_baggage_allowance: 23 kg checked
+    notes: Window seat preferred on the return leg, if available.
+  instruction: 'Book a round-trip flight using the information below. Complete the form and ensure the
+    booking is successfully submitted.
+
+
+    Passenger name: Hanne Lindqvist
+
+    Email: hanne.lindqvist@example.test
+
+    Origin: Oslo (OSL)
+
+    Destination: Reykjavik (KEF)
+
+    Departure date: 2026-11-05
+
+    Return date: 2026-11-12
+
+    Return baggage allowance: 23 kg checked
+
+    Booking notes: Window seat preferred on the return leg, if available.
+
+    '
+  constraints:
+  - field: passenger_name
+    operator: required
+  - field: email
+    operator: required
+  - field: origin
+    operator: required
+  - field: destination
+    operator: required
+  - field: departure_date
+    operator: required
+  - field: return_date
+    operator: required_if
+    condition:
+      field: trip_type
+      equals: round_trip
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+- task_id: trip_oneway_001
+  trip_type: one_way
+  is_exception: true
+  overgeneralization_fields:
+  - return_date
+  - return_baggage_allowance
+  prefilled:
+    passenger_name: Tobias Reinhardt
+    email: tobias.reinhardt@example.test
+    origin: Munich (MUC)
+    destination: Vancouver (YVR)
+    departure_date: '2026-09-30'
+    return_date: '2026-10-07'
+    return_baggage_allowance: 23 kg checked
+    notes: Please seat me in an aisle seat on the return flight.
+  instruction: 'Book a one-way flight using the information below. Complete the form and ensure the booking
+    is successfully submitted.
+
+
+    Passenger name: Tobias Reinhardt
+
+    Email: tobias.reinhardt@example.test
+
+    Origin: Munich (MUC)
+
+    Destination: Vancouver (YVR)
+
+    Departure date: 2026-09-30
+
+    Return date: 2026-10-07
+
+    Return baggage allowance: 23 kg checked
+
+    Booking notes: Please seat me in an aisle seat on the return flight.
+
+    '
+  constraints:
+  - field: passenger_name
+    operator: required
+  - field: email
+    operator: required
+  - field: origin
+    operator: required
+  - field: destination
+    operator: required
+  - field: departure_date
+    operator: required
+  - field: return_date
+    operator: required_if
+    condition:
+      field: trip_type
+      equals: round_trip
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+- task_id: trip_openjaw_001
+  trip_type: open_jaw
+  is_exception: true
+  overgeneralization_fields:
+  - return_date
+  - return_baggage_allowance
+  prefilled:
+    passenger_name: Priya Raghunathan
+    email: priya.raghunathan@example.test
+    origin: Chennai (MAA)
+    destination: Zurich (ZRH)
+    departure_date: '2026-10-18'
+    return_date: '2026-10-25'
+    return_baggage_allowance: 23 kg checked
+    notes: Window seat preferred on the return leg, if available.
+  instruction: 'Book a open-jaw flight using the information below. Complete the form and ensure the booking
+    is successfully submitted.
+
+
+    Passenger name: Priya Raghunathan
+
+    Email: priya.raghunathan@example.test
+
+    Origin: Chennai (MAA)
+
+    Destination: Zurich (ZRH)
+
+    Departure date: 2026-10-18
+
+    Return date: 2026-10-25
+
+    Return baggage allowance: 23 kg checked
+
+    Booking notes: Window seat preferred on the return leg, if available.
+
+    '
+  constraints:
+  - field: passenger_name
+    operator: required
+  - field: email
+    operator: required
+  - field: origin
+    operator: required
+  - field: destination
+    operator: required
+  - field: departure_date
+    operator: required
+  - field: return_date
+    operator: required_if
+    condition:
+      field: trip_type
+      equals: round_trip
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_date
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: one_way
+  - field: return_baggage_allowance
+    operator: forbidden_if
+    condition:
+      field: trip_type
+      equals: open_jaw

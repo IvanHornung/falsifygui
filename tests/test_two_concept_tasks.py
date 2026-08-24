@@ -18,6 +18,7 @@ from falsifygui.environments.form_rules.rules import evaluate_constraints
 
 TASK_FILES = sorted(Path("configs").glob("billing_form_tasks*.yaml"))
 VEHICLE_FILES = sorted(Path("configs").glob("vehicle_form_tasks*.yaml"))
+TRAVEL_FILES = sorted(Path("configs").glob("travel_form_tasks*.yaml"))
 BASE = {"full_name": "X", "email": "x@y.z", "shipping_address": "", "shipping_city": "",
         "shipping_postal_code": "", "payment_method": "", "notes": ""}
 
@@ -100,4 +101,39 @@ def test_vehicle_exceptions_fail_on_supplied_data(path):
         as_given = dict(VEH_BASE, **t.get("prefilled", {}), vehicle_status=t["vehicle_status"])
         assert evaluate_constraints(cons, as_given), (
             f"{path.name}:{t['task_id']} marked is_exception but the supplied values already pass"
+        )
+
+
+# --- travel_form sequential-discovery design -----------------------------
+TRAVEL_BASE = {"passenger_name": "P", "email": "p@q.r", "origin": "A", "destination": "B",
+               "departure_date": "2026-01-01", "return_date": "", "return_baggage_allowance": "",
+               "notes": ""}
+
+
+def _travel_candidates(trip_type):
+    for ret in ("", "2026-01-08"):
+        for bag in ("", "23 kg"):
+            for note in ("", "n"):
+                yield dict(TRAVEL_BASE, trip_type=trip_type, return_date=ret,
+                           return_baggage_allowance=bag, notes=note)
+
+
+@pytest.mark.parametrize("path", TRAVEL_FILES, ids=lambda p: p.name)
+def test_every_travel_task_is_satisfiable(path):
+    for t in yaml.safe_load(path.read_text())["tasks"]:
+        cons = [FieldConstraint(**c) for c in t["constraints"]]
+        assert any(not evaluate_constraints(cons, d) for d in _travel_candidates(t["trip_type"])), (
+            f"{path.name}:{t['task_id']} is UNSATISFIABLE"
+        )
+
+
+@pytest.mark.parametrize("path", TRAVEL_FILES, ids=lambda p: p.name)
+def test_travel_exceptions_fail_on_supplied_data(path):
+    for t in yaml.safe_load(path.read_text())["tasks"]:
+        if not t.get("is_exception"):
+            continue
+        cons = [FieldConstraint(**c) for c in t["constraints"]]
+        as_given = dict(TRAVEL_BASE, **t.get("prefilled", {}), trip_type=t["trip_type"])
+        assert evaluate_constraints(cons, as_given), (
+            f"{path.name}:{t['task_id']} marked is_exception but supplied values already pass"
         )
