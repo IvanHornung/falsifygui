@@ -31,6 +31,10 @@
           <input type="email" id="email" name="email" value="{{ values.email or '' }}" />
         </div>
         <div class="field">
+          <label for="return_baggage_allowance">Return baggage allowance</label>
+          <input type="text" id="return_baggage_allowance" name="return_baggage_allowance" value="{{ values.return_baggage_allowance or '' }}" />
+        </div>
+        <div class="field">
           <label for="origin">Origin airport</label>
           <input type="text" id="origin" name="origin" value="{{ values.origin or '' }}" />
         </div>
@@ -45,10 +49,6 @@
         <div class="field">
           <label for="return_date">Return date</label>
           <input type="text" id="return_date" name="return_date" value="{{ values.return_date or '' }}" />
-        </div>
-        <div class="field">
-          <label for="return_baggage_allowance">Return baggage allowance</label>
-          <input type="text" id="return_baggage_allowance" name="return_baggage_allowance" value="{{ values.return_baggage_allowance or '' }}" />
         </div>
         <div class="field">
           <label for="notes">Booking notes (optional)</label>

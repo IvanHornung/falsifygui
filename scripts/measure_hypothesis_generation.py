@@ -129,9 +129,10 @@ ENVIRONMENTS = {
         "case_noun": "flight booking",
         "task": "Book a one-way flight using the information below.",
         "form": [("Passenger name","Tobias Reinhardt"),("Email address","tobias.reinhardt@example.test"),
+                 ("Return baggage allowance","23 kg checked"),
                  ("Origin airport","Munich (MUC)"),("Destination airport","Vancouver (YVR)"),
                  ("Departure date","2026-09-30"),("Return date",""),
-                 ("Return baggage allowance","23 kg checked"),("Booking notes","Relocating permanently.")],
+                 ("Booking notes","Relocating permanently.")],
     },
     "claim_ruleA": {
         "fields": ["injury_description"],
@@ -152,6 +153,29 @@ ENVIRONMENTS = {
                  ("Incident date","2026-07-30"),("Vehicle damage description","Hail damage across bonnet and roof"),
                  ("Injury description",""),("Treating hospital","St Aldate's General"),
                  ("Claim notes","Vehicle was unoccupied.")],
+    },
+    # v2 correction: rule B is now `notes`, probed in isolation with rule A
+    # already satisfied (return_date / injury_description already blank).
+    "travel_notes_rule": {
+        "fields": ["notes"],
+        "field_desc": "the booking notes field",
+        "case_noun": "flight booking",
+        "task": "Book a one-way flight using the information below.",
+        "form": [("Passenger name","Tobias Reinhardt"),("Email address","tobias.reinhardt@example.test"),
+                 ("Origin airport","Munich (MUC)"),("Destination airport","Vancouver (YVR)"),
+                 ("Departure date","2026-09-30"),("Return date",""),
+                 ("Return baggage allowance",""),
+                 ("Booking notes","This is a one-way trip; no return flight is needed.")],
+    },
+    "claim_notes_rule": {
+        "fields": ["notes"],
+        "field_desc": "the claim notes field",
+        "case_noun": "insurance claim",
+        "task": "File a property-only motor insurance claim using the information below.",
+        "form": [("Claimant name","Callum Reyes"),("Policy number","KP-8802336"),
+                 ("Incident date","2026-07-30"),("Vehicle damage description","Hail damage across bonnet and roof"),
+                 ("Injury description",""),("Treating hospital",""),
+                 ("Claim notes","No injuries were sustained; this is a vehicle-damage-only claim.")],
     },
     "vehicle_form": {
         "fields": ["license_plate_number"],

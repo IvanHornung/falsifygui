@@ -240,3 +240,56 @@ than v1's 95-100%. `2rule_count_v2` should recover part of that collapse.
 If v2 also stays near ceiling, the semantic-grouping hypothesis is itself
 wrong or incomplete, and that is reportable as a second, independently
 informative null -- not a reason to try a v3.
+
+---
+
+# DESIGN CORRECTION v2, FINAL (frozen before v2 outcome data exists)
+
+**Supersedes both prior v2 attempts, both of which are recorded above rather
+than deleted.** v2a used `notes` as rule B; four content revisions (0%, 40%,
+24%, 8% travel/claim generation) never cleared an adequate availability gate
+in both families simultaneously and is abandoned. v2b relabeled the
+already-validated `return_baggage_allowance` field to remove a shared-prefix
+cue with rule A; that DESTROYED availability (100%→0%), revealing the "Return"
+prefix was load-bearing for guessability, not a batching artefact -- also
+abandoned.
+
+## The final correction
+
+Both rule-B fields revert to their EXACT v1 content and labels (already
+validated: travel 96%, claim 96% -- no new gate-1 run needed, since neither
+label nor prefilled value changed from what was already measured). The single
+change is **form position**: each rule-B field is moved in the HTML template
+away from rule A, to immediately after the identity fields at the top of the
+form, before any trip/claim-specific fields appear.
+
+This isolates ONE variable cleanly in both families:
+
+| family | rule A | rule B | v1→v2 change |
+|---|---|---|---|
+| travel_form | return_date | return_baggage_allowance | position only (label reverted after v2b broke it) |
+| claim_form | injury_description | treating_hospital | position only (labels never shared a prefix) |
+
+No new task-YAML content and no new gate-1 run are required; `configs/{family}
+_tasks_2rule_v2.yaml` reuses v1's rule-B values verbatim. Only the templates
+(`falsifygui/environments/{family}/templates/form.html`) changed.
+
+## What this does and does not test
+
+This tests POSITION specifically, not "any way of making rule B feel
+separate." The lexical-naming route (v2b) is now known to be a live variable
+in its own right -- travel's "Return ___" prefix carries guessability, not
+just batching risk -- so it is deliberately held fixed here rather than
+combined with position, to avoid conflating two mechanisms in one result.
+
+## Prediction, recorded before v2 (final) outcome data exists
+
+Same as the original v2 prediction: if position is what drives the v1 null,
+`2rule_dark` should show a real collapse relative to `1rule_dark` (100% in
+both families), the single-batch repair rate should drop toward billing's 2%
+reference (from v1's 95-100%), and `2rule_count` should recover part of the
+drop. If v2 (final) also stays near ceiling, the batching diagnostic from v1
+was a correlate of something else -- most likely the fields' semantic
+grouping in the AGENT'S understanding of the task, which raw DOM position may
+not override -- and that is reportable as a second, independently informative
+null, not a reason to try a v3.

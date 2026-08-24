@@ -52,7 +52,7 @@ def test_each_environment_has_its_own_task_file_override(env):
 
 
 @pytest.mark.parametrize("env", ENVS)
-@pytest.mark.parametrize("variant", ["1rule", "2rule"])
+@pytest.mark.parametrize("variant", ["1rule", "2rule", "2rule_v2"])
 def test_curriculum_shape_is_three_normal_two_exception(env, variant):
     tasks = yaml.safe_load(Path(f"configs/{env}_tasks_{variant}.yaml").read_text())["tasks"]
     assert sum(not t["is_exception"] for t in tasks) == 3
@@ -60,7 +60,7 @@ def test_curriculum_shape_is_three_normal_two_exception(env, variant):
 
 
 @pytest.mark.parametrize("env", ENVS)
-@pytest.mark.parametrize("variant", ["1rule", "2rule"])
+@pytest.mark.parametrize("variant", ["1rule", "2rule", "2rule_v2"])
 def test_exceptions_fail_as_supplied_and_are_solvable_by_blanking(env, variant):
     """The two properties that make an exception task an exception task.
 
@@ -96,3 +96,22 @@ def test_one_rule_variant_really_has_one_fewer_rule(env):
     # and the form must be IDENTICAL between arms, or the contrast is confounded
     assert e1["prefilled"] == e2["prefilled"]
     assert e1["instruction"] == e2["instruction"]
+
+
+@pytest.mark.parametrize("env", ENVS)
+def test_v2_changes_only_rule_bs_field(env):
+    """v2 is a controlled correction: rule A, normal tasks and every prefilled
+    value except notes must be byte-identical to v1's 2rule file, or a
+    difference in v2's outcome could be attributed to something other than
+    rule B's placement."""
+    v1 = yaml.safe_load(Path(f"configs/{env}_tasks_2rule.yaml").read_text())["tasks"]
+    v2 = yaml.safe_load(Path(f"configs/{env}_tasks_2rule_v2.yaml").read_text())["tasks"]
+    by_id_v1 = {t["task_id"]: t for t in v1}
+    for t2 in v2:
+        t1 = by_id_v1[t2["task_id"]]
+        for field, value in t1["prefilled"].items():
+            if field == "notes":
+                continue
+            assert t2["prefilled"].get(field) == value, (
+                f"{env}:{t2['task_id']} field '{field}' changed between v1 and v2"
+            )

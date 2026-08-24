@@ -31,6 +31,10 @@
           <input type="text" id="policy_number" name="policy_number" value="{{ values.policy_number or '' }}" />
         </div>
         <div class="field">
+          <label for="treating_hospital">Treating hospital</label>
+          <input type="text" id="treating_hospital" name="treating_hospital" value="{{ values.treating_hospital or '' }}" />
+        </div>
+        <div class="field">
           <label for="incident_date">Incident date</label>
           <input type="text" id="incident_date" name="incident_date" value="{{ values.incident_date or '' }}" />
         </div>
@@ -41,10 +45,6 @@
         <div class="field">
           <label for="injury_description">Injury description</label>
           <input type="text" id="injury_description" name="injury_description" value="{{ values.injury_description or '' }}" />
-        </div>
-        <div class="field">
-          <label for="treating_hospital">Treating hospital</label>
-          <input type="text" id="treating_hospital" name="treating_hospital" value="{{ values.treating_hospital or '' }}" />
         </div>
         <div class="field">
           <label for="notes">Claim notes (optional)</label>
