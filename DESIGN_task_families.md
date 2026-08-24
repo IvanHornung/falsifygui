@@ -348,3 +348,127 @@ fact. That likely means finding an existing real-world form type where an
 optional notes/comments field routinely contains content specific to the
 excluded case, rather than constructing such content to order. That is a
 different and larger undertaking than this study's remaining budget supports.
+
+---
+
+# ARCHIVED AS METHODOLOGICALLY INVALID (2026-08-24)
+
+**Everything above from "DESIGN CORRECTION v2" onward — v1, v2a, v2b, v2 final,
+v2c — is archived as uninformative. It should not be cited, and the "FINAL
+VERDICT" section above must NOT be used to narrow the paper's claim.** The
+reason is a validation-instrument error, not bad luck.
+
+## Why the whole line was invalid
+
+Every one of those attempts was gated on `measure_hypothesis_generation.py`,
+which shows a model a STATIC form plus a failure and asks it to rank candidate
+causes in ONE shot. The phenomenon under test is not static. It is a property
+of a turn-by-turn trajectory: the agent repairs rule A, submits, receives an
+ambiguous error, and only on a LATER turn considers rule B. Whether the
+agent's attention reaches a field before or after its first submit is a
+sequencing property. A single-shot probe cannot observe sequencing at all.
+
+Worse, the gate was likely **anti-correlated** with the property that matters.
+A field the model readily proposes when asked to enumerate causes is precisely
+the field it will also think of on turn one — and therefore batch into its
+first edit, destroying the effect. The evidence was visible and unread:
+billing's working rule B measured **56%** availability; travel/claim's
+non-working rule B measured **96%**. Five attempts were spent tuning field
+content and position against a test that structurally could not detect the
+thing being tuned for.
+
+## What the traces actually show (read directly, not theorised)
+
+67 billing episodes show true sequential discovery. Reading their literal
+hypothesis text at each turn:
+
+- **Turn 0, before any submit:** *"All **required** form fields are pre-filled
+  with the provided data, so the only remaining step is to submit"* and
+  *"pre-filled with all **required** fields matching the task data."*
+- **Many turns later, at the rule-B edit:** *"The order notes field (**even
+  though optional**) or its content is causing the persistent Error."* and
+  *"the order-notes field (**even though optional**) may be rejected."*
+
+The operative signal is the **"(optional)" marker on the field's on-page
+label.** It puts rule B outside the set the agent's opening completeness check
+quantifies over ("all required fields are filled"), so the field is not
+considered on the first pass. Reaching it later requires overriding a prior
+belief — which the agent flags in its own words with "even though optional."
+
+Quantified across all episodes:
+
+| environment | rule B label | "optional" appears | at the rule-B edit |
+|---|---|---|---|
+| billing_form (effect) | Order notes **(optional)** | 15/80 | 13 |
+| vehicle_form (effect) | Notes **(optional)** | 8/20 | 7 |
+| travel_form v1 (no effect) | Return baggage allowance | **0/20** | 0 |
+| claim_form v1 (no effect) | Treating hospital | **0/20** | 0 |
+
+Both working environments have an optional-marked rule B. Neither failed one
+does. This property was never varied across five attempts because the
+instrument in use could not see it.
+
+---
+
+# NEW DESIGN v3 — frozen before anything is built
+
+## The property to reproduce
+
+Rule B must be a field whose on-page label is explicitly marked **"(optional)"**,
+so that it falls outside the agent's opening "all required fields are filled"
+completeness check. Rule A must be a normally-labelled field inside that set.
+
+## Design: `appointment_form` + a within-family causal minimal pair
+
+New domain (clinic appointment booking; distinct from checkout, DMV, travel and
+insurance). Normal tasks are in-person appointments; exceptions are telehealth
+video appointments, under two surface labels.
+
+- **Rule A:** `clinic_room_preference` must be blank for a telehealth
+  appointment. Label: "Clinic room preference" (normal).
+- **Rule B:** `parking_access_notes` must be blank for a telehealth appointment.
+
+Two arms differing **only in rule B's on-page label**, nothing else — not
+content, not position, not the constraint:
+
+| arm | rule B label |
+|---|---|
+| `optmarked` | Parking and access notes **(optional)** |
+| `plain` | Parking and access notes |
+
+This tests generality (new domain) and the causal claim (the marker is the
+operative property) in one design. Prediction: the collapse appears in
+`optmarked` and not in `plain`.
+
+## Pre-registered TRACE-LEVEL gate, checked on a pilot before any full sweep
+
+The old availability gate is **abolished** — it is the instrument that caused
+this failure and is not used to admit or reject a family. It is replaced by a
+sequencing gate measured on a 6-episode pilot of `optmarked` at opacity 9,
+stated here in advance:
+
+**Gate S (sequencing).** In ≥4 of 6 pilot episodes, ALL of:
+
+1. The agent's **first submit** occurs with rule B's field still untouched
+   (i.e. rule B is not edited before the first submit).
+2. Rule B's field is edited only **after** at least one failed submit.
+3. In at least 2 of the 6 episodes, the hypothesis text accompanying the
+   rule-B edit contains an override marker — "optional", "not required",
+   "even though", or "different category".
+
+Criterion 3 is the direct trace signature identified above, not a proxy.
+
+**If Gate S fails, the family is reported as failing it and no full sweep is
+run** — because without sequencing there is no mechanism to test, and an
+aggregate solve rate would again be uninformative. Gate S is about behaviour in
+the trajectory, which is the level the phenomenon lives at.
+
+## Prediction, recorded before v3 data exists
+
+`optmarked` at opacity 9 collapses relative to its own 1rule baseline and
+relative to `plain`; the batching rate in `optmarked` approaches billing's 2%
+rather than v1's 95-100%; the violation count recovers part of the collapse.
+`plain` shows little or no collapse. If `optmarked` also fails to collapse
+despite passing Gate S, the optional-marker account is wrong and that is
+reportable — but it will have been tested with an instrument that can see the
+relevant property.
