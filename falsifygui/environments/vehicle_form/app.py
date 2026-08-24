@@ -21,7 +21,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from falsifygui.environments.form_rules.feedback import graded_feedback_message
+from falsifygui.environments.form_rules.feedback import (
+    append_violation_count,
+    graded_feedback_message,
+)
 from falsifygui.environments.form_rules.instrumentation import EventRecorderRegistry
 from falsifygui.environments.form_rules.rules import evaluate_constraints, first_violated_constraint
 from falsifygui.environments.form_rules.schemas import SubmissionAttempt
@@ -249,6 +252,7 @@ def submit_form(
         )
     else:
         state.last_error_message = FEEDBACK_MESSAGES[state.feedback_level]
+    state.last_error_message = append_violation_count(state.last_error_message, violated)
     if recorder is not None:
         recorder.record(
             "submission_failed",

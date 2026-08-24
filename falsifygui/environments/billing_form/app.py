@@ -24,7 +24,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from falsifygui.environments.form_rules.feedback import graded_feedback_message
+from falsifygui.environments.form_rules.feedback import (
+    append_violation_count,
+    graded_feedback_message,
+)
 from falsifygui.environments.form_rules.instrumentation import EventRecorderRegistry
 from falsifygui.environments.form_rules.rules import evaluate_constraints, first_violated_constraint
 from falsifygui.environments.form_rules.schemas import SubmissionAttempt
@@ -160,37 +163,6 @@ def get_form(episode_id: str, request: Request):
     )
 
 
-def _append_violation_count(message: str, violated: list[str]) -> str:
-    """Optionally append "(N issues remaining)" to a failure message.
-
-    The mechanism test for the rule-count result. That result says a second
-    rule is free when the error names violations one at a time and halves the
-    solve rate when it says only "Error." -- because a correct-but-incomplete
-    fix then produces a byte-identical failure to a wrong one, so the agent
-    reads a true-but-uninformative error as disconfirming a correct
-    hypothesis. Observed directly: 7/7 failures made the correct partial fix
-    and reverted it, and some held the complete answer without submitting it.
-
-    A violation COUNT is the minimal intervention that targets exactly that.
-    It carries no information about WHICH constraint is violated -- the
-    opacity ladder still governs that, and at opacity 9 the message still
-    names nothing -- but it does make progress observable: 4 issues becoming
-    1 tells the agent its last edit helped. If the collapse disappears under
-    this and nothing else changes, invisibility of partial progress is the
-    cause rather than a story that fits the traces.
-
-    Off by default and enabled per-process via FALSIFYGUI_SHOW_VIOLATION_COUNT,
-    since each sweep starts its own app server on its own port. An env var
-    rather than a config field deliberately: this is an experimental arm, not
-    a property of the environment, and threading it through the config schema,
-    the browsergym env and the reset request would imply otherwise.
-    """
-    if not os.environ.get("FALSIFYGUI_SHOW_VIOLATION_COUNT"):
-        return message
-    n = len(violated)
-    return f"{message} ({n} issue{'' if n == 1 else 's'} remaining)"
-
-
 @app.post("/episodes/{episode_id}/submit", response_class=HTMLResponse)
 def submit_form(
     episode_id: str,
@@ -275,7 +247,7 @@ def submit_form(
         )
     else:
         state.last_error_message = FEEDBACK_MESSAGES[state.feedback_level]
-    state.last_error_message = _append_violation_count(state.last_error_message, violated)
+    state.last_error_message = append_violation_count(state.last_error_message, violated)
     if recorder is not None:
         recorder.record(
             "submission_failed",
