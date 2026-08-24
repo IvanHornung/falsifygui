@@ -184,3 +184,59 @@ rule A and rule B are deliberately placed in *different* semantic groups while
 everything else is held constant — and any such run must be reported as a
 design corrected in response to this outcome, not as an independent
 replication.
+
+---
+
+# DESIGN CORRECTION v2 (frozen before v2 data existed)
+
+**This is a correction made in response to the v1 null, not an independent
+replication.** Per the freeze protocol, that distinction has to survive into
+the paper: v2 tests the hypothesis v1's outcome section proposed, using
+knowledge v1 generated. It cannot be presented as a third family confirming
+the mechanism from a standing start.
+
+## What was wrong with v1
+
+Rule A and rule B in both v1 families sat in the same natural cluster on the
+form -- `return_date`/`return_baggage_allowance` under "the return leg",
+`injury_description`/`treating_hospital` under "medical details." That
+placement was foreseeable as a problem: the vehicle_form port commit had
+already written, before v1 was designed, that billing's collapse depended on
+rule B (`notes`) sitting OUTSIDE the cluster the agent fixes in one pass. v1's
+frozen design asserted "two distinct fields" was sufficient without
+operationalising that lesson, and no smoke test was run before committing the
+full sweep -- both are process failures, not just bad luck.
+
+## The correction
+
+Same two environments, same rule A, same curriculum, same everything-else.
+Only rule B's FIELD changes: from the adjacent cluster field to `notes` --
+structurally the same role `notes` plays in billing_form and vehicle_form's
+own rule B.
+
+| family | rule A (unchanged) | rule B v1 (same cluster) | rule B v2 (separate) |
+|---|---|---|---|
+| travel_form | return_date | return_baggage_allowance | **notes** |
+| claim_form | injury_description | treating_hospital | **notes** |
+
+New task files: `{family}_tasks_2rule_v2.yaml`. `1rule` and `1rule_explicit`
+cells are unaffected by a rule-B change and are NOT re-run; v1's data for them
+stands. `2rule_explicit_v2`, `2rule_dark_v2` and `2rule_count_v2` are new.
+
+## Sanity gates, re-run for the new rule B
+
+Gate 1 (availability) must be re-checked: `notes` is a different field with a
+different generation rate than the field it replaces. Gate 2 (solvability) is
+covered by `2rule_explicit_v2`.
+
+## Prediction, recorded before v2 data exists
+
+If the batching diagnostic from v1 is the real mechanism (not just a
+correlate), `2rule_dark_v2` should show a REAL collapse relative to `1rule_dark`
+(already measured at 100% in both families), and the batching diagnostic
+itself should show LOW single-batch rates in v2, mirroring billing's 2% rather
+than v1's 95-100%. `2rule_count_v2` should recover part of that collapse.
+
+If v2 also stays near ceiling, the semantic-grouping hypothesis is itself
+wrong or incomplete, and that is reportable as a second, independently
+informative null -- not a reason to try a v3.
