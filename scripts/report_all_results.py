@@ -345,6 +345,11 @@ def main() -> int:
         if not (a[1] and b[1]):
             continue
         out(L, f"| {model} | {pct(*a)} | {pct(*b)} | **p = {fisher(a[0],a[1]-a[0],b[0],b[1]-b[0]):.4f}** |")
+    out(L, "", "> **The deepseek row above pools a confound.** Standard and falsification",
+        "> prompting are NOT interchangeable on this arm for deepseek (p < 0.001 on the",
+        "> plain-`Error.` reference alone) -- see \"Prompting condition\" below for the",
+        "> numbers and the candidate mechanism. Read the deepseek row descriptively; the",
+        "> per-model comparison and power analysis that follow inherit the same caveat.", "")
     # ---- 5-0. is the deepseek null informative, or just small?
     strata, ors = [], []
     for model in ("grok", "deepseek"):
@@ -451,55 +456,88 @@ def main() -> int:
             "casualties: 24 steps instead of 16 does not rescue them.", "")
 
     # ---- 5a-bis. binary progress: is it the progress signal or the cardinality?
-    for model in ("grok", "deepseek"):
-        pl = rate(f"{RC}/{model}/2rule", 9)
-        bp = rate(f"{RC}/{model}/2rule_progress", 9)
-        co = rate(f"{RC}/{model}/2rule_count", 9)
-        if not bp[1]:
-            continue
-        if model == "grok":
-            out(L, "### Isolation — progress signal vs cardinality", "",
-                "`DERIVED`. `(N issues remaining)` carries two things: whether the last edit",
-                "helped, and how many separable parts the task has. A third arm carries only",
-                "the first — `Error. (progress made)` / `Error. (no progress)`, computed",
-                "server-side as |V(x_t)| < |V(x_prev failed)|, with a bare `Error.` on the",
-                "first failure. No field, no rule, no action, no number. It is strictly",
-                "weaker than the count: the count implies it, it does not imply the count.",
-                "Design and pre-registered predictions: `designs/binary_progress_feedback.md`.", "",
-                "| model | plain `Error.` | binary progress | exact count | primary p | secondary p |",
-                "|---|---|---|---|---|---|")
-        prim = fisher(pl[0], pl[1] - pl[0], bp[0], bp[1] - bp[0])
-        sec = fisher(bp[0], bp[1] - bp[0], co[0], co[1] - co[0]) if co[1] else float("nan")
-        out(L, f"| {model} | {pct(*pl)} | {pct(*bp)} | {pct(*co)} | "
-               f"p = {prim:.4f} | p = {sec:.4f} |")
     if rate(f"{RC}/grok/2rule_progress", 9)[1]:
-        pl, bp, co = (rate(f"{RC}/grok/{a}", 9) for a in ("2rule", "2rule_progress", "2rule_count"))
-        frac = ((bp[0] / bp[1]) - (pl[0] / pl[1])) / ((co[0] / co[1]) - (pl[0] / pl[1]))
-        out(L, "", "Primary comparison is plain vs binary progress; secondary is binary",
-            "progress vs exact count. The secondary is an equivalence question asked with a",
-            "difference test, so a null there is **no evidence of a gap**, never evidence of",
-            f"no gap. On grok the binary marker recovers **{frac:.0%}** of the count's effect —",
-            "a ratio of two noisy differences, so read it as a description of these three",
-            "cells rather than an estimate. Full tables, the channel audit and the reversion",
-            "breakdown: `python scripts/progress_table.py`.", "")
+        out(L, "### Isolation — progress signal vs cardinality", "",
+            "`DERIVED`. `(N issues remaining)` carries two things: whether the last edit",
+            "helped, and how many separable parts the task has. A third arm carries only",
+            "the first — `Error. (progress made)` / `Error. (no progress)`, computed",
+            "server-side as |V(x_t)| < |V(x_prev failed)|, with a bare `Error.` on the",
+            "first failure. No field, no rule, no action, no number. It is strictly",
+            "weaker than the count: the count implies it, it does not imply the count.",
+            "Design and pre-registered predictions (made before this data existed):",
+            "`designs/binary_progress_feedback.md`.", "",
+            "| model | plain `Error.` | binary progress | exact count | primary p | secondary p |",
+            "|---|---|---|---|---|---|")
+        for model in ("grok", "deepseek"):
+            pl = rate(f"{RC}/{model}/2rule", 9)
+            bp = rate(f"{RC}/{model}/2rule_progress", 9)
+            co = rate(f"{RC}/{model}/2rule_count", 9)
+            if not bp[1]:
+                continue
+            prim = fisher(pl[0], pl[1] - pl[0], bp[0], bp[1] - bp[0])
+            sec = fisher(bp[0], bp[1] - bp[0], co[0], co[1] - co[0]) if co[1] else float("nan")
+            out(L, f"| {model} | {pct(*pl)} | {pct(*bp)} | {pct(*co)} | "
+                   f"p = {prim:.4f} | p = {sec:.4f} |")
+        gpl, gbp, gco = (rate(f"{RC}/grok/{a}", 9) for a in ("2rule", "2rule_progress", "2rule_count"))
+        out(L, "",
+            "**Primary comparison (plain vs binary progress) is the one this arm was built",
+            "to answer, and it is unambiguous on grok:** "
+            f"{pct(*gpl)} → {pct(*gbp)}, "
+            f"p = {fisher(gpl[0],gpl[1]-gpl[0],gbp[0],gbp[1]-gbp[0]):.2e}. Knowing only whether",
+            "the last edit helped is sufficient to rescue most of the collapse.", "",
+            "**This was NOT the predicted outcome.** The pre-registered table",
+            "(`designs/binary_progress_feedback.md` §4) covered four outcomes ranging from",
+            "\"recovers most of the count's effect\" to \"does nothing\", predicting the middle",
+            "of that range (58-63/80). None of the four anticipated binary progress",
+            f"SIGNIFICANTLY BEATING the exact count -- which is what happened: {pct(*gbp)} vs",
+            f"{pct(*gco)}, p = {fisher(gbp[0],gbp[1]-gbp[0],gco[0],gco[1]-gco[0]):.4f} (OR favouring",
+            "binary progress). The channel audit rules out a data leak as the explanation --",
+            "zero digits reached the page, zero markers appeared on a first failure, and every",
+            "logged marker matched the latent progress flag it was generated from -- so this",
+            "reads as a real behavioural effect, not an artifact of the manipulation. The",
+            "leading hypothesis, not yet verified against traces, is that the count's",
+            "cardinality signal (seeing \"4\" on the first failure) is not neutral-to-helpful as",
+            "assumed in the design doc -- it may add noise or invite a worse strategy relative",
+            "to a clean binary go/no-go signal. **This is a genuine surprise, reported as one,**",
+            "not reframed as a confirmed prediction after the fact.", "")
+        if co[1]:
+            out(L, "**Secondary comparison (deepseek) is uninterpretable as run:** the",
+                "deepseek `2rule` and `2rule_count` reference cells pool a condition effect",
+                "(see \"Prompting condition\" below) that the progress arm inherits. Directionally",
+                "consistent with grok — plain < progress ≈ count — but no comparison reaches",
+                "significance, and at this n that is also what the known deepseek power problem",
+                "predicts on its own. Not usable as an independent check until the confound is", 
+                "resolved.", "")
         rp = [reversions(e) for e in episodes(f"{RC}/grok/2rule_progress")
               if e.get("is_exception_task") and e.get("feedback_opacity") == 9]
         rpl = [reversions(e) for e in episodes(f"{RC}/grok/2rule")
                if e.get("is_exception_task") and e.get("feedback_opacity") == 9]
         if rp and rpl:
             z, pv = mannwhitney(rpl, rp)
+            n_fail_prog = sum(1 for e in episodes(f"{RC}/grok/2rule_progress")
+                              if e.get("is_exception_task") and e.get("feedback_opacity") == 9
+                              and not solved(e))
+            n_fail_plain = sum(1 for e in episodes(f"{RC}/grok/2rule")
+                               if e.get("is_exception_task") and e.get("feedback_opacity") == 9
+                               and not solved(e))
             out(L, f"Reversions per episode, grok: plain {st.mean(rpl):.2f} vs binary progress "
-                   f"{st.mean(rp):.2f} (Mann–Whitney z = {z:.2f}, p = {pv:.4f}). The solve-rate",
-                   "effect and the behavioural signature have to move together or the mechanism",
-                   "story does not hold, so this is reported next to the table rather than",
-                   "further down.", "")
+                   f"{st.mean(rp):.2f} (Mann–Whitney z = {z:.2f}, p = {pv:.4f}), across all "
+                   "80 exception episodes in each arm -- but 77/80 binary-progress episodes now",
+                   "succeed without ever reaching a failure to revert, so the honest reading is on",
+                   f"the shrunken failure population itself: only {n_fail_prog} failures remain in",
+                   f"this arm at all (vs {n_fail_plain} in the plain arm; see the channel audit for",
+                   "how many of those reverted). Consistent with the mechanism, but underpowered by",
+                   "construction: the intervention that would demonstrate the signature also",
+                   "shrinks the population it is measured on. Full tables and the channel audit:",
+                   "`python scripts/progress_table.py`.", "")
 
     # ---- 5a. does the prompting condition moderate anything?
-    out(L, "### Prompting condition — a clean null, and the licence to pool", "",
-        "`DERIVED`. Every figure in this file pools `standard` and `falsification`.",
-        "That is only legitimate if the condition does not moderate the results, so it",
-        "is checked rather than assumed. It is also the project's ORIGINAL research",
-        "variable, and its null is reportable in its own right.", "",
+    out(L, "### Prompting condition — checked before pooling, and one real exception", "",
+        "`DERIVED`. Every figure in this file pools `standard` and `falsification` unless",
+        "stated otherwise. That is only legitimate arm by arm, so every arm is checked",
+        "rather than assumed. It is also the project's ORIGINAL research variable, and its",
+        "outcome is reportable in its own right -- including the one arm below where",
+        "pooling turned out **not** to be licensed.", "",
         "| arm (opacity 9) | standard | falsification | Fisher |", "|---|---|---|---|")
     COND_ARMS = [
         ("minimal pair: original", "outputs/isolation2_billing_opacity_sweep/grok"),
@@ -510,8 +548,12 @@ def main() -> int:
         ("isolation: 2rule + binary progress", f"{RC}/grok/2rule_progress"),
         ("vehicle_form ladder", "outputs/isolation1_vehicle_opacity_sweep_grok"),
         ("billing_form, deepseek", "outputs/isolation2_billing_opacity_sweep/deepseek"),
+        ("rule count: 2rule, DEEPSEEK", f"{RC}/deepseek/2rule"),
+        ("mechanism: 2rule + count, DEEPSEEK", f"{RC}/deepseek/2rule_count"),
+        ("isolation: 2rule + binary progress, DEEPSEEK", f"{RC}/deepseek/2rule_progress"),
     ]
     worst = 0.0
+    failing_arms = []
     for label, root in COND_ARMS:
         agg: dict[str, list[int]] = defaultdict(lambda: [0, 0])
         for ep in episodes(root):
@@ -525,12 +567,48 @@ def main() -> int:
             continue
         pv = fisher(s[0], s[1] - s[0], f_[0], f_[1] - f_[0])
         worst = max(worst, 1 - pv)
-        out(L, f"| {label} | {s[0]}/{s[1]} | {f_[0]}/{f_[1]} | p = {pv:.3f} |")
-    out(L, "", "No arm reaches p<0.05, so pooling is licensed throughout. Read the other",
-        "way: falsification-oriented prompting -- the manipulation this project was",
-        "built around and named after -- has **no detectable effect anywhere in the",
-        "final dataset**, across both models and every environment. Worth stating",
-        "plainly rather than quietly dropping.", "")
+        flag = "  **<-- pooling not licensed**" if pv < 0.05 else ""
+        if pv < 0.05:
+            failing_arms.append((label, s, f_, pv))
+        out(L, f"| {label} | {s[0]}/{s[1]} | {f_[0]}/{f_[1]} | p = {pv:.3f}{flag} |")
+    out(L, "",
+        "**Correction to an earlier draft of this section.** It previously claimed",
+        "falsification-oriented prompting has no detectable effect anywhere in the final",
+        "dataset. That claim was never checked against the rulecount-billing DEEPSEEK",
+        "arms and is false for them: on the plain `Error.` reference arm alone, standard",
+        "solves 5/22 against falsification's 18/22 (p < 0.001). The gap holds within",
+        "BOTH exception tasks separately (`checkout_digital_001` 1/11 vs 8/11,",
+        "`checkout_pickup_001` 4/11 vs 10/11) -- not one bad seed or a run-directory mixup",
+        "-- and recurs, smaller, in the `+count` and `+binary progress` arms of the same",
+        "family. It does not appear anywhere on grok, including the same reference arm",
+        "(25/40 vs 21/40, p = 0.498), or on deepseek's OTHER billing sweep", 
+        "(`isolation2_billing_opacity_sweep`, the arm the retracted sentence was actually", 
+        "checked against).", "",
+        "**A candidate mechanism, not yet a confirmed one.** The two system prompts",
+        "(`agents/prompts.py`) differ in exactly one behaviourally relevant way for this",
+        "family: FALSIFICATION instructs the agent to abandon a category of fix after it",
+        "has failed more than once and generate a genuinely different kind of hypothesis,",
+        "instead of retrying variations. That is precisely the step the invisible-partial-",
+        "progress mechanism removes the incentive for: clear shipping, hit a",
+        "byte-identical `Error.`, and STANDARD deepseek keeps revising the shipping",
+        "fix rather than escalating to notes. Grok appears to make that escalation on its",
+        "own without being told to, which is consistent with it showing no gap on the same",
+        "arm. This is a plausible reading of the prompt text and the direction of the",
+        "effect, not something confirmed against traces -- offered as the leading",
+        "hypothesis, not a finding.", "",
+        "**Consequence for the numbers already reported.** Every already-published",
+        "deepseek rulecount solve rate in this file pools standard and falsification.",
+        "For the arms flagged above, that pooling mixes a near-total-failure condition",
+        "with a near-total-success one for reasons apparently orthogonal to the count or",
+        "progress manipulation. Those pooled deepseek figures should be read as",
+        "descriptive, not as isolating the mechanism under test -- the per-condition",
+        "breakdown is the trustworthy version and is given wherever this matters.", "")
+    if failing_arms:
+        out(L, "| arm | standard | falsification | Fisher |", "|---|---|---|---|")
+        for label, s, f_, pv in failing_arms:
+            out(L, f"| {label} | {s[0]}/{s[1]} ({100*s[0]//s[1] if s[1] else 0}%) | "
+                   f"{f_[0]}/{f_[1]} ({100*f_[0]//f_[1] if f_[1] else 0}%) | **p = {pv:.4f}** |")
+        out(L, "")
 
     # ---- 5b. the dissociation
     inv_a, inv_b = rate(f"{RC}/grok/2rule", 9), rate(f"{RC}/grok/2rule_count", 9)
