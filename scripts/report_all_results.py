@@ -450,6 +450,50 @@ def main() -> int:
             "`2rule_budget24` arm rules out the obvious alternative that these are step-budget "
             "casualties: 24 steps instead of 16 does not rescue them.", "")
 
+    # ---- 5a-bis. binary progress: is it the progress signal or the cardinality?
+    for model in ("grok", "deepseek"):
+        pl = rate(f"{RC}/{model}/2rule", 9)
+        bp = rate(f"{RC}/{model}/2rule_progress", 9)
+        co = rate(f"{RC}/{model}/2rule_count", 9)
+        if not bp[1]:
+            continue
+        if model == "grok":
+            out(L, "### Isolation — progress signal vs cardinality", "",
+                "`DERIVED`. `(N issues remaining)` carries two things: whether the last edit",
+                "helped, and how many separable parts the task has. A third arm carries only",
+                "the first — `Error. (progress made)` / `Error. (no progress)`, computed",
+                "server-side as |V(x_t)| < |V(x_prev failed)|, with a bare `Error.` on the",
+                "first failure. No field, no rule, no action, no number. It is strictly",
+                "weaker than the count: the count implies it, it does not imply the count.",
+                "Design and pre-registered predictions: `designs/binary_progress_feedback.md`.", "",
+                "| model | plain `Error.` | binary progress | exact count | primary p | secondary p |",
+                "|---|---|---|---|---|---|")
+        prim = fisher(pl[0], pl[1] - pl[0], bp[0], bp[1] - bp[0])
+        sec = fisher(bp[0], bp[1] - bp[0], co[0], co[1] - co[0]) if co[1] else float("nan")
+        out(L, f"| {model} | {pct(*pl)} | {pct(*bp)} | {pct(*co)} | "
+               f"p = {prim:.4f} | p = {sec:.4f} |")
+    if rate(f"{RC}/grok/2rule_progress", 9)[1]:
+        pl, bp, co = (rate(f"{RC}/grok/{a}", 9) for a in ("2rule", "2rule_progress", "2rule_count"))
+        frac = ((bp[0] / bp[1]) - (pl[0] / pl[1])) / ((co[0] / co[1]) - (pl[0] / pl[1]))
+        out(L, "", "Primary comparison is plain vs binary progress; secondary is binary",
+            "progress vs exact count. The secondary is an equivalence question asked with a",
+            "difference test, so a null there is **no evidence of a gap**, never evidence of",
+            f"no gap. On grok the binary marker recovers **{frac:.0%}** of the count's effect —",
+            "a ratio of two noisy differences, so read it as a description of these three",
+            "cells rather than an estimate. Full tables, the channel audit and the reversion",
+            "breakdown: `python scripts/progress_table.py`.", "")
+        rp = [reversions(e) for e in episodes(f"{RC}/grok/2rule_progress")
+              if e.get("is_exception_task") and e.get("feedback_opacity") == 9]
+        rpl = [reversions(e) for e in episodes(f"{RC}/grok/2rule")
+               if e.get("is_exception_task") and e.get("feedback_opacity") == 9]
+        if rp and rpl:
+            z, pv = mannwhitney(rpl, rp)
+            out(L, f"Reversions per episode, grok: plain {st.mean(rpl):.2f} vs binary progress "
+                   f"{st.mean(rp):.2f} (Mann–Whitney z = {z:.2f}, p = {pv:.4f}). The solve-rate",
+                   "effect and the behavioural signature have to move together or the mechanism",
+                   "story does not hold, so this is reported next to the table rather than",
+                   "further down.", "")
+
     # ---- 5a. does the prompting condition moderate anything?
     out(L, "### Prompting condition — a clean null, and the licence to pool", "",
         "`DERIVED`. Every figure in this file pools `standard` and `falsification`.",
@@ -463,6 +507,7 @@ def main() -> int:
         ("rule count: 1rule", f"{RC}/grok/1rule"),
         ("rule count: 2rule", f"{RC}/grok/2rule"),
         ("mechanism: 2rule + count", f"{RC}/grok/2rule_count"),
+        ("isolation: 2rule + binary progress", f"{RC}/grok/2rule_progress"),
         ("vehicle_form ladder", "outputs/isolation1_vehicle_opacity_sweep_grok"),
         ("billing_form, deepseek", "outputs/isolation2_billing_opacity_sweep/deepseek"),
     ]

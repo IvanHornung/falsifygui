@@ -32,6 +32,10 @@ ARMS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "2concept": ("outputs/rulecount_billing/grok/2concept", "2 rules, diff. concept", SHIP),
     "2rule_budget24": ("outputs/rulecount_billing/grok/2rule_budget24", "2 rules, 24-step budget", SHIP + ("Order notes (optional)",)),
     "2rule_count": ("outputs/rulecount_billing/grok/2rule_count", "2 rules + violation count", SHIP + ("Order notes (optional)",)),
+    # the count's progress signal without its cardinality signal -- see
+    # designs/binary_progress_feedback.md and scripts/progress_table.py, which
+    # owns the three-arm comparison this arm exists for
+    "2rule_progress": ("outputs/rulecount_billing/grok/2rule_progress", "2 rules + binary progress", SHIP + ("Order notes (optional)",)),
     "2rule_deepseek": ("outputs/rulecount_billing/deepseek/2rule", "2 rules, deepseek", SHIP + ("Order notes (optional)",)),
 }
 
