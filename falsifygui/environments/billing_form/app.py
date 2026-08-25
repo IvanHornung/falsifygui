@@ -25,8 +25,11 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from falsifygui.environments.form_rules.feedback import (
+    append_progress_marker,
+    feedback_arm_flags,
     append_violation_count,
     graded_feedback_message,
+    made_progress,
 )
 from falsifygui.environments.form_rules.instrumentation import EventRecorderRegistry
 from falsifygui.environments.form_rules.rules import evaluate_constraints, first_violated_constraint
@@ -97,7 +100,10 @@ class EventRequest(BaseModel):
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    # `feedback_arm` is read by experiments.runner when it reuses an
+    # already-running server on this port, so a mismatched arm fails loudly
+    # instead of producing a plausible-looking but mislabelled sweep cell.
+    return {"status": "ok", "feedback_arm": feedback_arm_flags()}
 
 
 @app.get("/api/tasks")
@@ -193,6 +199,13 @@ def submit_form(
     is_first_submission = len(state.submissions) == 0
     dominant_pattern_before = state.dominant_pattern()
     prior_failed = bool(state.submissions) and not state.submissions[-1].success
+    # The binary-progress arm compares against the most recent FAILED
+    # submission, captured here because `state.submissions` is about to gain
+    # this one. None on the first failure of an episode -- see
+    # form_rules.feedback.append_progress_marker for why that rung is bare.
+    previous_violated = next(
+        (s.violated_constraints for s in reversed(state.submissions) if not s.success), None
+    )
 
     violated = evaluate_constraints(task.rule.constraints, data_for_rules)
     success = len(violated) == 0
@@ -248,6 +261,9 @@ def submit_form(
     else:
         state.last_error_message = FEEDBACK_MESSAGES[state.feedback_level]
     state.last_error_message = append_violation_count(state.last_error_message, violated)
+    state.last_error_message = append_progress_marker(
+        state.last_error_message, violated, previous_violated
+    )
     if recorder is not None:
         recorder.record(
             "submission_failed",
@@ -255,6 +271,14 @@ def submit_form(
                 "feedback_level": state.feedback_level,
                 "feedback_opacity": state.feedback_opacity,
                 "message": state.last_error_message,
+                # Latent state, logged whether or not the agent was shown any
+                # of it: the analysis needs |V(x_t)| and the progress verdict
+                # in every arm, not just the arms that disclose them.
+                "n_violations": len(violated),
+                "n_violations_previous": (
+                    None if previous_violated is None else len(previous_violated)
+                ),
+                "progress": made_progress(violated, previous_violated),
             },
         )
     return templates.TemplateResponse(

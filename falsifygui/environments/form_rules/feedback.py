@@ -184,3 +184,83 @@ def append_violation_count(message: str, violated: list[str]) -> str:
         return message
     n = len(violated)
     return f"{message} ({n} issue{'' if n == 1 else 's'} remaining)"
+
+
+def feedback_arm_flags() -> dict[str, bool]:
+    """The per-process feedback-arm switches, as data.
+
+    Reported on the app's /health so a runner can verify the server it
+    connected to is running the arm the runner thinks it is. `ensure_app_running`
+    reuses any healthy server already on the port, and this project has already
+    lost a sweep to exactly that: a server started for one arm silently serving
+    another. A directory name is not evidence of what the server did; this is.
+    """
+    return {
+        "show_violation_count": bool(os.environ.get("FALSIFYGUI_SHOW_VIOLATION_COUNT")),
+        "show_progress": bool(os.environ.get("FALSIFYGUI_SHOW_PROGRESS")),
+    }
+
+
+def append_progress_marker(
+    message: str, violated: list[str], previous_violated: list[str] | None
+) -> str:
+    """Optionally append "(progress made)" / "(no progress)" to a failure message.
+
+    The isolation test for the violation-count result. `(N issues remaining)`
+    rescues recovery in the two-rule arm, but N carries two things at once:
+    whether the last edit helped, and how much structure the task has (a "4"
+    on the first failure says the task has at least four separable parts). A
+    reviewer can therefore read the count result either way -- as progress
+    information, or as task-structure information. This arm carries ONLY the
+    first: strictly less information than the count, since the count implies
+    the sign of the change and this does not imply the magnitude.
+
+    Progress is computed server-side from the latent violation set:
+
+        progress = |V(x_t)| < |V(x_previous_failed_submission)|
+
+    -- never from the agent's own account of what it changed, which is the
+    thing under test. Anything that is not a strict decrease reads "(no
+    progress)": an unchanged submission, a lateral edit that swaps one
+    violation for another, and a regression are all one bucket, because a
+    three-valued marker would leak the sign of the change and reintroduce
+    part of the cardinality signal.
+
+    The FIRST failed submission of an episode has no predecessor to compare
+    against, so it gets the bare message with no marker at all. A neutral
+    word ("(no comparison)") was rejected: it is one more token of surface
+    text with no counterpart in the count arm. The absence of a marker is
+    perfectly correlated with "this is your first failure", which the agent
+    already knows from its own history, so this discloses nothing the
+    trajectory did not already contain -- and critically, no cardinality.
+
+    Off by default, enabled per-process via FALSIFYGUI_SHOW_PROGRESS, for the
+    same reason as `append_violation_count`: an experimental arm, not a
+    property of the environment. Setting both at once is refused rather than
+    silently resolved -- the two arms are a comparison, and a cell that
+    quietly ran with both would be uninterpretable and hard to notice after
+    the fact.
+    """
+    if not os.environ.get("FALSIFYGUI_SHOW_PROGRESS"):
+        return message
+    if os.environ.get("FALSIFYGUI_SHOW_VIOLATION_COUNT"):
+        raise RuntimeError(
+            "FALSIFYGUI_SHOW_PROGRESS and FALSIFYGUI_SHOW_VIOLATION_COUNT are both set; "
+            "these are competing feedback arms and must never run in the same process."
+        )
+    if previous_violated is None:
+        return message
+    return f"{message} ({'progress made' if len(violated) < len(previous_violated) else 'no progress'})"
+
+
+def made_progress(violated: list[str], previous_violated: list[str] | None) -> bool | None:
+    """The progress predicate itself, exposed for logging and for tests.
+
+    Returns None when there is no previous failed submission to compare
+    against, which is exactly when `append_progress_marker` emits no marker.
+    Kept as one definition so the logged flag cannot drift from the text the
+    agent actually saw.
+    """
+    if previous_violated is None:
+        return None
+    return len(violated) < len(previous_violated)

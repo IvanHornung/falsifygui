@@ -59,6 +59,7 @@ def ensure_app_running(
     instance if one was started here (so callers can decide whether to
     shut it down), or None if we connected to an existing instance."""
     if _is_healthy(base_url):
+        _assert_feedback_arm_matches(base_url)
         return None
 
     parsed = urlparse(base_url)
@@ -75,6 +76,34 @@ def ensure_app_running(
     if not server.started:
         raise RuntimeError(f"FormRules app did not start within {timeout}s on {base_url}")
     return server
+
+
+def _assert_feedback_arm_matches(base_url: str) -> None:
+    """Refuses to reuse a server whose feedback arm differs from this process's.
+
+    The feedback arms (`FALSIFYGUI_SHOW_VIOLATION_COUNT`, `FALSIFYGUI_SHOW_PROGRESS`)
+    are per-process env-var switches, and `ensure_app_running` happily reuses
+    any healthy server already listening on the port. A sweep launched on a
+    port another arm's server already occupies would therefore run to
+    completion, write a manifest, and be wrong -- with nothing in its own
+    output to say so. Environments that predate this check omit `feedback_arm`
+    from /health; those are skipped rather than failed.
+    """
+    from falsifygui.environments.form_rules.feedback import feedback_arm_flags
+
+    try:
+        served = httpx.get(f"{base_url}/health", timeout=1.0).json().get("feedback_arm")
+    except (httpx.HTTPError, ValueError):
+        return
+    if served is None:
+        return
+    expected = feedback_arm_flags()
+    if served != expected:
+        raise RuntimeError(
+            f"the server already running at {base_url} has feedback arm {served}, but this "
+            f"process expects {expected}. Give this arm its own port -- reusing that server "
+            f"would silently run the wrong feedback condition."
+        )
 
 
 def _is_healthy(base_url: str) -> bool:
@@ -363,6 +392,16 @@ def _build_run_manifest(
         "browsergym_core_version": pkg_version("browsergym-core"),
         "playwright_version": pkg_version("playwright"),
         "operating_system": platform.platform(),
+        # The runner process that produced this cell. Two feedback arms are
+        # per-PROCESS env-var switches, so the pid plus the arm flags below
+        # make a run's feedback channel self-describing: a cell filed under
+        # the wrong directory can be caught from its own manifest rather than
+        # from the sweep script that was supposed to have set it.
+        "pid": os.getpid(),
+        "feedback_arm": {
+            "show_violation_count": bool(os.environ.get("FALSIFYGUI_SHOW_VIOLATION_COUNT")),
+            "show_progress": bool(os.environ.get("FALSIFYGUI_SHOW_PROGRESS")),
+        },
         "seed": config.seed,
         "started_at": started_at,
         "ended_at": ended_at,
