@@ -4,9 +4,10 @@ Paste everything below the line into a fresh chat as the first message. It is
 written to be read by an assistant, not by a person.
 
 Its job is to carry the things the repo cannot: the working relationship, the
-open decision, and — most importantly — the calibration. This project has
-produced four confident claims that were later retracted, so a session that
-starts with default confidence will be *worse* than one that starts warned.
+resolved framing decision (so it doesn't get relitigated from scratch), and —
+most importantly — the calibration. This project has produced four confident
+claims that were later retracted, so a session that starts with default
+confidence will be *worse* than one that starts warned.
 
 ---
 
@@ -23,36 +24,63 @@ responding — they are the source of truth and they are current:
   trusting any number quoted in prose, including numbers I quote.
 - `README.md` — note that it still describes an abandoned framing. Fixing it
   is an open task, not a description of the project.
+- `designs/binary_progress_feedback.md` — the pre-registration for the
+  headline result (predictions written before the data existed, useful for
+  seeing which outcome was and wasn't anticipated).
 
 ## Where things stand
 
 **Deadline: NeurIPS 2026 "Evaluation of Interactive Agents" workshop, Aug 29
-AoE.** 4-page short paper, non-archival. Roughly 2–3 days of that is writing.
+AoE.** 4-page short paper, non-archival.
 
-Two findings, both with tested mechanisms. `HANDOFF.md` §1 states them. The
-short version: what governs an agent's recovery from a broken rule is not how
-much information the failure message carries, but whether it lets the agent
-distinguish a right move from a wrong one.
+**As of 2026-08-25, the framing decision that used to be open is resolved.**
+`HANDOFF.md` §1 states it in full; the short version: the paper's headline is
+not "informative feedback helps" but **"opaque failure feedback conflates two
+distinct recovery bottlenecks, and only one of them is fixed by a truthful
+one-bit progress signal."** Contribution order: (1) the controlled evaluation
+framework, (2) candidate-rule generation as bottleneck A, (3) — the headline —
+action-outcome observability as bottleneck B, nearly eliminated by
+`Error. (progress made)` / `(no progress)`: grok 46/80 → 77/80 (96%), which
+unexpectedly BEAT the earlier exact-count intervention (65/80). The count
+result is now a stepping-stone, not the centerpiece — it showed progress
+could be made observable but couldn't isolate whether the count's exact
+number or its progress signal was doing the work; the binary arm answers that.
 
-**Remaining work, ranked** (times are estimates from actual run durations):
+**A second thing happened alongside that result and needs equal attention:**
+while checking whether the new arm's data could be pooled across prompting
+conditions, an existing (not newly generated) confound turned up in the
+already-published deepseek rulecount data — a large standard-vs-falsification
+split that was never checked and that falsifies a sentence already sitting in
+RESULTS.md ("no detectable effect anywhere"). It's fixed — the sentence is
+retracted, affected deepseek numbers are unpooled — but a fresh session should
+read `HANDOFF.md` §2's corrected bullet before trusting any deepseek number
+that predates 2026-08-25, and should not promote the confound itself into a
+paper contribution; it's confound-management, reported honestly.
 
-1. **Figures** — 3–4h. On the writing critical path, not parallel to it.
-2. **README/repo alignment** — 1–2h. It still advertises the dead
-   falsification framing; non-archival submissions get repos looked at.
-3. **Classifier re-validation on a fresh seed** — 2h. Only matters if the
-   formation/execution split survives the 4-page cut; it's the 4th-ranked
-   result, so it may not.
-4. **DeepSeek mechanism extension** — 2–3h. Uncertain: its effect looks
-   genuinely smaller, so it likely lands near p≈0.10 rather than clearing 0.05.
-5. **Availability dose-response** — ~1 night. Upgrades the already-stronger
-   half from an ordering to a function.
+**Remaining work, ranked** (`HANDOFF.md` §2a has the full reasoning):
 
-**One decision is open and it's mine to make, not yours: which finding leads
-the paper.** The evidence now favours B (more novel, causal test, dissociation,
-and its single-environment exposure closed). A is better-supported in raw n but
-sits closer to existing work on LLM priors. Give me a recommendation with
-reasoning, but say plainly that it's a venue-taste call rather than a data
-question.
+1. **The yoked placebo control — highest priority experiment left.** Rules
+   out "any changing/salient marker helps regardless of truth value" as the
+   real explanation for the binary-progress result. Machinery for a fourth
+   arm already exists; this is additive.
+2. **Trace analysis: why does binary beat count?** Not yet done. The
+   channel audit rules out a data leak, so it's a real effect, but the
+   mechanism is a hypothesis (cardinality-as-noise), not confirmed. Cheaper
+   than the placebo run — do it first if there's only time for one.
+3. **PAPER.md needs a structural rewrite**, not just new numbers, to match
+   the new contribution hierarchy. The old "which finding leads" section is
+   resolved and should not be reopened as a live question in the draft.
+4. **Figures** — need a new panel for the three-arm (plain/progress/count)
+   result; the old mechanism-test figure becomes a supporting panel, not
+   the headline figure.
+5. **README/repo alignment** — still advertises the dead falsification
+   framing; non-archival submissions get repos looked at.
+6. Classifier re-validation and the availability dose-response are
+   unchanged from before and remain lower priority than the above.
+
+There is no longer an open framing decision to hand back to you — if you
+disagree with the resolution in `HANDOFF.md` §1, say so; otherwise proceed
+on it.
 
 ## How I want you to work
 

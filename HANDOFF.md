@@ -22,39 +22,89 @@ it — FalsifyBench (arXiv:2606.04751) and *Failing to Falsify*
 informativeness or prior availability, so they are related work rather than
 competition, but the pitch is gone and the repo name is a liability.
 
-There are two findings. They say the same thing in different registers: **what
-governs recovery is not how much information the feedback carries, but whether
-it lets the agent tell a right move from a wrong one.**
+**As of 2026-08-25, the framing question is resolved, not open.** The paper
+is not "feedback specificity helps" or "counts help." It is: **opaque failure
+feedback conflates two distinct recovery bottlenecks, and they need different
+fixes.** Naming a message "uninformative" hides which kind of failure it
+causes. The paper's job is to pull those two failure types apart and show
+that a fix aimed at one does not rescue the other.
 
-**Finding A — availability.** When the failure message carries no facts,
+**Failure type A — candidate-rule generation.** The agent never arrives at a
+viable repair hypothesis at all. When the failure message carries no facts,
 recovery depends on whether the model could have generated the rule unaided.
-Demonstrated by a minimal pair: two byte-identical forms differing only in the
-rule's semantic direction, replicated on two models. Supported by a blind
-generation probe that reproduces the solve ordering, and by a *refuted*
-plausibility rating that does not — the recognition/generation distinction is
-the point, and the refutation is worth reporting as a negative control.
+Demonstrated by a minimal pair: two byte-identical forms differing only in
+the rule's semantic direction, replicated on two models. Supported by a
+blind generation probe that reproduces the solve ordering, and by a
+*refuted* plausibility rating that does not — the recognition/generation
+distinction is the point, worth reporting as a negative control. ("Rule
+availability" is the older name for this; keep using it where the causal
+claim is generation specifically, but do not let it imply more than
+"the agent could/couldn't produce this rule unaided" — the evidence does not
+distinguish "never generated" from "generated at low rank and never tried.")
 
-**Finding B — invisible partial progress.** The environment reports one
-violation at a time, so at zero-fact opacity a correct-but-incomplete fix
-produces a byte-identical failure to a wrong one. Agents read that as
-disconfirmation and revert correct edits. Demonstrated causally: appending a
-violation count — which names nothing and leaves the opacity rung unchanged —
-recovers most of the collapse.
+**Failure type B — action-outcome observability.** The agent *does* generate
+and execute a viable repair, but the environment's response makes a
+correct-but-incomplete fix indistinguishable from a useless one. The
+environment reports one violation at a time, so at zero-fact opacity a
+correct partial fix produces a byte-identical failure to a wrong edit. Agents
+read that as disconfirmation and revert correct edits.
 
-**Framing is the one genuinely open call, and the evidence now favours B.**
-B is more novel (the literature does not ask whether environments can confirm
-partial progress), it has a *causal* test rather than a correlation, and it
-has a dissociation showing the intervention is specific rather than a general
-boost. The main argument for leading with A was B's single-environment
-exposure, and that closed: the effect and its behavioural signature both
-replicate in vehicle_form. A remains better-supported in raw n but sits closer
-to existing work on LLM priors, so it is likelier to be scored incremental.
-This is a venue-taste judgement, not a data question.
+**This is now the headline finding, and the paper's decisive intervention is
+narrower and stronger than first thought.** The original demonstration
+appended an exact violation count (`(N issues remaining)`) and recovered most
+of the collapse — 46/80 → 65/80 on grok. That result stands, but it is now a
+**stepping stone**, not the centerpiece: it showed partial progress could be
+made observable, but a count discloses two things at once (whether the last
+edit helped, AND how many separable parts the task has), so it could not
+distinguish which one was doing the work. A follow-up arm strips the count to
+one bit — `Error. (progress made)` / `Error. (no progress)`, revealing no
+field, rule, corrective action, or absolute count — and it does BETTER than
+the count: **46/80 → 77/80 (96%)**, p ≈ 2.7e-9, significantly ahead of the
+count's 65/80 (p = 0.0047). This was not predicted in advance (see
+`designs/binary_progress_feedback.md` §4 for the pre-registered prediction
+table, none of whose four outcomes covered binary progress beating the
+count) — report it as the genuine surprise it is.
 
-**Wording caution.** Avoid implying a continuous trade-off *surface* — nothing
-measures how many bits of feedback buy how much availability. "The two
-channels are jointly sufficient and individually unnecessary" is exactly what
-the data show and is safe to write.
+**The supported conceptual claim is narrow: state the sign, not the
+magnitude.** Absolute state information is not necessary for recovery in
+this setting; the SIGN of the latent-state transition (did the last action
+help, yes or no) can be sufficient. **Do not** claim "more information
+hurts" — that is not what was tested. What was tested and shown is narrower:
+a minimal, truthful, action-contingent transition signal outperformed a
+richer absolute-state description, in this controlled setting. The
+mechanism for why is a hypothesis (candidate: the count's cardinality signal
+adds noise or invites a worse strategy), not yet verified against traces —
+see §2 below, "trace analysis of binary vs. count," which is queued but not
+done.
+
+**Contribution hierarchy for the paper, in order:**
+
+1. **The controlled evaluation framework itself** — hidden-constraint
+   curricula, the graded opacity ladder, semantic-counterfactual minimal
+   pairs, and sequential-repair structure. This is what establishes the
+   phenomenon and gives causal control over it; it does not change.
+2. **Candidate-rule generation as one recovery bottleneck** (failure type A,
+   above). Stays essential: it is what shows progress feedback should NOT be
+   expected to rescue every failure — the dissociation control (§4.5 of
+   PAPER.md) already demonstrates the count/progress intervention does
+   nothing for the availability-limited counterfactual arm, which is exactly
+   the negative control this contribution needs.
+3. **Action-outcome observability as a second, separable bottleneck — the
+   headline** (failure type B, above). A one-bit truthful transition signal
+   nearly eliminates it, and does so without the richer count.
+
+**Reviewer takeaway to write toward:** the paper does not merely show that
+informative errors help. It separates *failure to find a repair* from
+*failure to recognize that a repair worked*, and shows a minimal truthful
+transition signal selectively rescues the latter.
+
+**Wording caution, unchanged.** Avoid implying a continuous trade-off
+*surface* — nothing measures how many bits of feedback buy how much
+availability. "The two channels are jointly sufficient and individually
+unnecessary" (A vs B) is still safe. New caution: do not say "binary beats
+count because more information hurts" — say "a minimal truthful signal
+matched or exceeded a richer one here," and flag the mechanism as
+unconfirmed.
 
 ---
 
@@ -84,8 +134,31 @@ the data show and is safe to write.
 - **The rule-count effect replicates in a second environment**, and so does its
   behavioural signature (agents reach a correct partial fix and undo it). That
   closed finding B's largest exposure.
-- **The prompting condition is inert everywhere** (7 arms, all p>=0.35), which
-  is what licenses pooling `standard` and `falsification` throughout.
+- ~~The prompting condition is inert everywhere~~ **CORRECTED, 2026-08-25 —
+  do not write this sentence.** It is inert on grok everywhere checked (7
+  arms, all p>=0.35), and on deepseek's OTHER billing sweep
+  (`isolation2_billing_opacity_sweep`). It is NOT inert on deepseek's
+  rulecount-billing 2-rule family: standard vs falsification is 5/22 vs
+  18/22 (p<0.001) on the plain-`Error.` arm, holds within both exception
+  tasks independently (not one bad seed), and recurs smaller in the `+count`
+  and `+binary progress` arms of the same family. Every affected deepseek
+  number is now reported unpooled in RESULTS.md. Candidate mechanism
+  (unverified against traces): the falsification prompt explicitly
+  instructs abandoning a failing fix-category after 2 tries and generating
+  a genuinely different hypothesis; deepseek appears to need that
+  instruction to escalate from the shipping fix to the notes field, grok
+  does not. **Do not promote this to a paper contribution** unless a much
+  cleaner analysis emerges — right now it is confound-management, reported
+  honestly, not a result.
+- **The binary-progress isolation arm is complete and is the headline
+  number.** `designs/binary_progress_feedback.md` has the pre-registration.
+  Grok: 46/80 → 77/80 (96%), beating the count's 65/80 (p = 0.0047 in
+  progress's favour). Channel audit clean on both models (zero digits
+  reached the page, zero markers on first failures, marker text matched the
+  server-computed latent progress flag on every logged submission — see
+  `scripts/progress_table.py`). DeepSeek moves the same direction but is
+  confounded by the prompting-condition issue above and separately
+  underpowered; treat it as directionally consistent, not a replication.
 
 ---
 
@@ -130,6 +203,50 @@ specific reason.
   the serialised resource; drafting compresses. What survives is narrower: 4
   pages is ~2,500 words and will not hold everything, so an *outline* early
   makes the selection pressure visible. Not a draft.
+
+---
+
+## 2a. What's next, ranked — as of 2026-08-25
+
+1. **The yoked placebo control — highest priority.** A marker that varies
+   token-for-token like the truthful binary signal but is independent of
+   actual progress (e.g. alternates or is randomized rather than computed
+   from `|V(x_t)| < |V(x_prev)|`). This is the control that rules out "any
+   salient/changing feedback reduces perseveration regardless of truth
+   value" as the real explanation for the binary-progress result. Desired
+   four-arm pattern: plain ≈ placebo (both low), truthful binary very high,
+   count improves but stays below binary. If placebo also rescues recovery,
+   the "truthful transition signal" claim collapses to "novelty/salience
+   helps," which is a much weaker and less interesting paper. Machinery for
+   a fourth arm already exists (`feedback.py`, `runner.py` arm-mismatch
+   guard, `progress_table.py`) — this is additive, not a rebuild.
+2. **Trace analysis of binary vs. count, before asserting a mechanism.**
+   Why does binary beat count? Candidate: the cardinality signal (seeing
+   "4" on the first failure) adds noise or invites a worse strategy. This
+   is a hypothesis pending verification against `outputs/rulecount_billing/
+   grok/{2rule_count,2rule_progress}` traces, not something to write in the
+   paper as established. Do the trace read before the placebo run if there
+   is time for only one — it is cheaper and may sharpen what the placebo
+   run needs to control for.
+3. **Repair-depth scaling, reframed.** The existing 2-rule result already
+   falsifies "more fields = harder" (§2, field-count series): three
+   shipping fields batch for free, a second SEMANTIC GROUP costs, because it
+   forces a second submit-observe cycle. The theoretical variable is
+   **repair depth** — the minimum number of successful partial-repair →
+   submit → observe cycles needed before completion — not raw field or rule
+   count. Proposed hypothesis: under opaque feedback, recovery degrades as
+   repair depth increases, because every successful-but-incomplete
+   transition is another chance for observational aliasing and destructive
+   reversion; truthful binary progress should flatten that degradation.
+   If run: hold total violation count roughly constant, vary depth (1, 2, 3,
+   4 sequential semantic groups). **Every added rule must clear the
+   candidate-rule-generation screen first** (measured generation rate, not
+   assumed) — an ungeneratable added rule confounds depth with availability,
+   exactly the `2concept` mistake in §3 below.
+4. **PAPER.md needs a structural rewrite**, not just new numbers, to reflect
+   the contribution hierarchy in §1. The "which finding leads" decision in
+   the old §8.1 is resolved (progress/observability leads); do not reopen it
+   as a question in the draft.
 
 ---
 
@@ -185,6 +302,18 @@ about this environment was wrong" reportable at all.
 4. **Synthetic forms, not real websites.** The standard critique of controlled
    agent studies. Answerable rhetorically — control is the point — and not
    worth trying to fix.
+5. **The binary-progress reversion signature is underpowered by
+   construction.** Solve rate 77/80 leaves only 3 failures in that arm to
+   measure reversions on (vs 34-35 in the plain arm). Do NOT force a
+   significance test on 3 data points — report it descriptively (2 of 3
+   reverted a correct partial fix) alongside the existing count-arm
+   reversion evidence, which has the numbers to carry a real test.
+6. **The mechanism for why binary beats count is not yet verified.** It is
+   currently a plausible reading of the design and the channel-audit
+   evidence (no leak, so it is a real behavioural effect), not a traced
+   explanation. Do the trace analysis (§2a.2) before writing a causal
+   sentence about *why* in the paper — the honest current claim is only
+   *that* it happens.
 
 ---
 
