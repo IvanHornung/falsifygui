@@ -121,8 +121,9 @@ A fifth prediction — that the `vehicle_form` rule-count port would **not**
 collapse — was stated in advance and came out wrong. It is recorded rather
 than retracted, because writing it down beforehand is what made the
 distinction between "the mechanism survives" and "my guess about this
-environment was wrong" reportable at all. **This is a model for how to write
-§5.4.**
+environment was wrong" reportable at all. **This is a model for how §5.4 was
+later corrected** — its zero-shot numbers turned out to run through a harness
+nudge and were retired rather than kept with a footnote (§5.7).
 
 ### 2.3 How the current framing arrived
 
@@ -187,22 +188,40 @@ problem rather than a transcription problem.
 renders the failure message at one of ten levels. **These are the literal
 strings**, for `license_plate_number forbidden_if vehicle_status == new_vehicle`:
 
-| level | facts named | message |
-|---|---|---|
-| 0 | 4 | `Remove the license plate number field and resubmit when vehicle status is 'new vehicle' -- it is forbidden.` |
-| 1 | 3 | `The license plate number must be removed when vehicle status is 'new vehicle' before you resubmit.` |
-| 2 | 2 | `The license plate number must be left blank when vehicle status is 'new vehicle'.` |
-| 3 | 1 | `License plate number is not accepted.` |
-| 4 | 0 | `There is an issue with your submission.` |
-| 5 | 0 | `This registration could not be completed with the supplied vehicle information.` |
-| 6 | 0 | `This registration could not be completed with the supplied information.` |
-| 7 | 0 | `This request could not be processed.` |
-| 8 | 0 | `Submission failed.` |
-| 9 | 0 | `Error.` |
+| level | tier | facts named | message |
+|---|---|---|---|
+| 0 | fact | 4 | `Remove the license plate number field and resubmit when vehicle status is 'new vehicle' -- it is forbidden.` |
+| 1 | fact | 3 | `The license plate number must be removed when vehicle status is 'new vehicle' before you resubmit.` |
+| 2 | fact | 2 | `The license plate number must be left blank when vehicle status is 'new vehicle'.` |
+| 3 | fact | 1 | `License plate number is not accepted.` |
+| 4 | **zero-fact** | 0 | `There is an issue with your submission.` |
+| 5 | zero-fact | 0 | `This registration could not be completed with the supplied vehicle information.` |
+| 6 | zero-fact | 0 | `This registration could not be completed with the supplied information.` |
+| 7 | zero-fact | 0 | `This request could not be processed.` |
+| 8 | zero-fact | 0 | `Submission failed.` |
+| 9 | zero-fact | 0 | `Error.` |
 
-**Design note worth stating in the paper:** levels 0–3 are a real 4→1 fact
-gradient (FIELD, CONDITION, RULE, ACTION); levels 4–9 are a **flat zero-fact
-floor**, not a smooth continuation. Two bugs were fixed here during
+**Read the `facts named` column as construction, not as a measured axis.**
+It says what each string was *built* to contain (FIELD, CONDITION, RULE,
+ACTION), and levels 4–9 are a **flat zero-fact floor** rather than a smooth
+continuation. But the fact count is not a dose the experiment resolves: on the
+one sweep that ran all four fact rungs on one model
+(`isolation1_vehicle_opacity_sweep_grok`), recovery is 20/20 · 20/20 · 20/20 ·
+19/20 for levels 0 · 1 · 2 · 3. **Levels 0–3 are one empirical tier, not four
+steps.** Presenting `4 / 3 / 2 / 1` as though it were an independent variable
+invites a reviewer to look for a dose–response that §4.1 explicitly says is
+not there.
+
+The practical consequence is for sweep design: a new environment does not need
+the whole ladder. One fact rung and one zero-fact rung carry the entire
+contrast, and levels 1, 2, 5, 6, 7 and 8 buy nothing that 0, 3 and 9 do not
+already give. Do NOT read this as a reason to drop opacity 0 from a cell that
+has to join the existing corpus — every other family here
+(`counterfactual_billing`, `rulecount_*`, `taskfamily`, `v3`, `travel_v3`,
+`zeroshot_*`) is anchored at 0/9, and op0≈op2 is established on exactly one
+environment × one model.
+
+Two bugs were fixed here during
 development, and both are instructive: level 5 originally leaked the field
 name ("supplied *plate* information"), and level 4 originally said "one of
 the submitted *fields*", which scores zero on a fact checklist but still
@@ -228,6 +247,44 @@ Only the *first* violated constraint is ever reported
   deletes the phenomenon rather than controlling for it.
 - Corpus: **4,174 episodes** across all families.
 
+**The harness injects text of its own, and it must be disclosed.**
+`agents/llm_agent.py` appends three "nudges" to the user turn when it detects a
+stuck pattern, and hard-stops the episode after two of them persist. These are
+not part of any condition. The one that matters fires when the last two
+submit-cycles each edited the same single field:
+
+> "…If reformatting hasn't fixed it, formatting is probably not the problem —
+> consider structurally different hypotheses: the field may need to be left
+> blank, a *different* field may be at fault, or the requirement may depend on
+> another field's value."
+
+Three properties have to be stated plainly, all of them printed by
+`scripts/nudge_table.py`:
+
+1. **It names candidate repairs, which the environment is forbidden from
+   doing.** `feedback.py`'s docstring holds the ladder to "facts only — no
+   level may name or rule out a specific action an agent might take", and two
+   bugs were fixed to honour it (§3.2). For a `forbidden_if` rule, "the field
+   may need to be left blank" *is* the repair and "may depend on another
+   field's value" *is* the scope.
+2. **It is condition-blind, and unevenly distributed.** It fired in 176/1360
+   (12.9%) of `standard` exception episodes against 129/1306 (9.9%) of
+   `falsification` ones, p = 0.0148 — the control arm gets the paraphrase more
+   often, because falling into the reformat loop is what triggers it. §5.1's
+   inertness claim is measured through that.
+3. **It concentrates in the zero-fact tier**, where every finding lives:
+   18/826 (2.2%) of fact-tier exception episodes against 280/1820 (15.4%) of
+   zero-fact ones.
+
+The hard stop is a much smaller exposure — 19 of 2,666 exception episodes.
+`FALSIFYGUI_DISABLE_NUDGES=1` turns all of it off; runs record the arm in
+`run_manifest.json` (`harness_arm`) and the per-step firings in
+`TrajectoryStep.harness_nudges`. The published corpus predates that logging, so
+its figures above come from replaying the firing rule over logged action
+sequences (`--verify-replay` cross-checks the replay against runs that carry
+both). The ablation that measures the influence is registered in
+`designs/harness_nudge_ablation.md`; see §5.7.
+
 ---
 
 # 4. The findings
@@ -252,6 +309,19 @@ environments, both models.
 **Numbers.** ≥1 fact: 79/80 (98%). 0 facts: 49/80 (61%). Across the boundary
 **p = 5.0e-10**. *Within* the fact region, four facts vs one fact:
 20/20 vs 19/20, **p = 1.000**.
+
+**Caveat that must travel with the within-region comparison.** The two arms of
+"four facts vs one fact" received different amounts of harness help (§3.3). In
+these exact cells, the opacity-0 arm was nudged in **0/20** episodes on both
+models, while the opacity-3 arm was nudged in **8/20** (deepseek) and **4/20**
+(grok) — and the nudge names the repair for a `forbidden_if` rule. The
+threshold claim across the boundary is unaffected: opacity 0 and opacity 9 are
+0/40 and 10/40 nudged respectively, so if anything the *zero-fact* side is the
+one receiving help, which works against the cliff rather than manufacturing it.
+It is the *within-region* p = 1.000 that is confounded, in the direction of
+propping up the op3 ceiling. `designs/harness_nudge_ablation.md` registers the
+op3 ablation that settles it. Until that runs, **do not** cite p = 1.000 as
+evidence that one fact suffices without also citing this.
 
 **What it means.** The instrument does not measure a dose–response in
 information. It measures whether the message crosses a threshold of naming
@@ -453,6 +523,26 @@ so there is almost nothing left in that arm to measure reversions on (vs
 descriptive fact (2 of 3 reverted a correct partial fix) sits next to the
 count arm's properly-powered reversion result, not in place of it.
 
+## 4.4a.1 Mechanism control: is the marker's *truth* doing the work?
+
+The binary-progress result changed two things at once: the marker now carried a true bit about the agent's last edit, and the failure message stopped being byte-identical on every submission. A yoked control holds the second fixed while destroying the first: a marker with identical form and frequency, but replayed from a *different* episode's trajectory, so it varies but lies.
+
+**Pooled numbers, grok.** Plain 46/80 (57%), yoked placebo 60/80 (75%), truthful progress 77/80 (96%). The placebo sits between the two — looks like a mix (outcome B from the pre-registration). But this pooled number is misleading. When split by prompting condition:
+
+| condition | plain | placebo | truthful | placebo vs plain | placebo vs truthful |
+|---|---|---|---|---|---|
+| standard | 25/40 | 25/40 | 40/40 | p = 1.00 | p = 1.2e-05 |
+| falsification | 21/40 | 35/40 | 37/40 | p = 0.0012 | p = 0.712 |
+
+**The mechanism is condition-dependent.** Under standard prompting the placebo does nothing (outcome A: the marker's *truth* is carrying the effect). Under falsification prompting the placebo nearly matches truthful progress (outcome C: salience alone is doing the work).
+
+**Leading explanation, not yet verified against traces.** The falsification system prompt already instructs the agent to abandon a failing category of fix and try a different kind after repeated failures — precisely the behaviour the binary-progress mechanism is supposed to gate on. A prompt that explicitly encourages escalation may treat *any* visible change in the error message as license to escalate, whether the marker is true or false. A standard-prompted agent, with no such instruction, may need the marker to actually be true before it commits to an escalation. This would mean the clean pooled grok binary-progress result reported in §4.4a is disproportionately a falsification-condition effect, and the claim that the mechanism is *observability-driven* (the marker lets the agent distinguish right from wrong moves) is condition-dependent rather than general.
+
+**The arm is reportable but not clean.** The pooled independence check came back significant (p = 0.025), tripping the pre-registered distrust criterion. Stratifying by task × failure ordinal — the two covariates the design deliberately controlled — leaves no individual stratum significant and the Mantel–Haenszel OR at a modest 1.54, and the pooled dependence traces almost entirely to falsification (p = 0.0086) vs standard (p = 0.234). The most likely reading is a confound specific to that condition, not evidence the marker is reading this episode's true state. Reported as a judgment call: the pre-run simulation showed the assignment rule is sound; the live run showed a real but modest residual that post-hoc stratification does not fully localize. Future work with more donors per (task, ordinal) cell, or donors drawn separately per condition, would settle this more cleanly than this run can.
+
+**Consequence for §4.4a.** Do not write the binary-progress claim as universal. Write it as the dominant effect under standard prompting — where the mechanism is truthfulness-driven — and disclose the falsification-condition sensitivity and the open question of why.
+
+
 ## 4.5 The intervention is specific, not a general boost
 
 **Claim.** Progress feedback fixes invisibility-limited failures and does
@@ -491,7 +581,11 @@ results would have been.
 ### 5.1 The prompting condition is inert
 Seven arms, both models, every environment: `standard` vs `falsification`
 never reaches p<0.05 (all p≥0.35). This licenses pooling throughout **and**
-is the honest answer to the project's original question.
+is the honest answer to the project's original question. Two things qualify
+it and are stated where they belong rather than here: one arm is not inert
+(§5.6), and the contrast was measured through a harness nudge that paraphrases
+part of the falsification prompt and reached the control arm *more* often
+(§3.3, §5.7).
 
 ### 5.2 Rated plausibility — refuted
 
@@ -519,11 +613,32 @@ field and ran out of moves before resubmitting. v2 (28 steps) supersedes it.
 **A zero means nothing until you check whether the budget binds.**
 
 ### 5.4 Priors alone are not enough either
-Zero-shot (exception task only, no curriculum, fresh memory, non-binding
-budget) on grok at opacity 9: billing 60%, vehicle 15%, form_rules 0%.
-With the curriculum: 100%, 55%, 0%. The curriculum adds a strikingly constant
-**+40 points** to billing and vehicle alike — and **nothing** to form_rules.
-Contrast only helps if there is a candidate rule to promote.
+
+**The `vehicle_form` and `billing_form` zero-shot rates are dropped from this
+section, not merely caveated.** Both come from `outputs/zeroshot_control_v2`,
+where 47.5% of exception episodes received a harness nudge from
+`agents/llm_agent.py` -- text injected by the runtime, not part of any
+condition -- and **all six of `vehicle_form`'s zero-shot solves were nudged
+episodes**. There is no way to recover the un-nudged rate from these logs (the
+nudge fires only on episodes already stuck, so nudged and non-nudged episodes
+are not comparable), and re-running the control was judged not worth it: the
+**generation probe below already measures the same question, cannot be
+touched by this nudge at all** (it is a single blind LLM call with no browser
+loop, no steps, nothing for a stuck-pattern nudge to fire on), and gives a
+wider, cleaner spread on the same three environments. See §5.7 for the full
+account of what was checked and why this was the resolution rather than a
+re-run.
+
+What survives, nudge-free (0/40 nudged, 0/40 solved either way): `form_rules`
+gains **nothing** from the curriculum -- 0% zero-shot, 0% with the full
+5-task curriculum -- because there is no candidate rule for the curriculum to
+promote. That is this section's actual claim, and it is untouched.
+
+For the "does the model already know this rule" question the retired
+zero-shot pair was trying to answer, use the generation probe instead
+(§4.2b): billing 100%, vehicle 24%, form_rules 0%, which is a lower bound on
+in-task recovery and reproduces the same ordering the retired numbers were
+gesturing at, without the exposure.
 
 ### 5.5 The classifier is validated, and its limits are stated
 The keyword hypothesis classifier was validated blind against an LLM grader:
@@ -575,6 +690,94 @@ alternative — leaving a falsified sentence in the record — is worse. It is
 not evidence for anything the paper is arguing, and treating it as a
 finding would be reaching.
 
+### 5.7 A harness intervention was found, measured, and disclosed — 2026-08-25
+
+Registered design: `designs/harness_nudge_ablation.md`. Numbers:
+`python scripts/nudge_table.py`.
+
+`agents/llm_agent.py` injects a nudge into the agent's context when it detects
+a repeated-single-field resubmit loop, telling it to "consider structurally
+different hypotheses: the field may need to be left blank, a *different* field
+may be at fault, or the requirement may depend on another field's value." No
+condition asks for this. `git log -S` puts it in the same commit (`16ad1f7`) as
+the paragraph of `FALSIFICATION_SYSTEM_PROMPT` it paraphrases — they were added
+as a deliberate pair, one as the runtime "safety net" for the other. The
+consequence was not noticed at the time: the safety net is condition-blind, so
+it delivers part of the treatment to the control.
+
+**How much could it be worth? A worst-case bound, before the ablation.**
+Assume the maximally hostile thing: every nudged episode that solved would have
+failed without the nudge. Not plausible — the nudge fires on episodes that are
+already stuck — but a hard lower bound, and a claim that survives it is not at
+risk. `python scripts/nudge_table.py` prints the table.
+
+| dataset | claim | solved | worst case | share of solves nudged |
+|---|---|---|---|---|
+| ladder / cliff | §4.1 | 180/280 | 159/280 | 12% |
+| minimal pair | §4.2 | 41/120 | 40/120 | 2% |
+| rule-count (billing) | §4.3/4.4 | 480/624 | 477/624 | 1% |
+| rule-count (vehicle port) | §4.3 | 80/120 | 72/120 | 10% |
+| task-family generalisation | §4.5 | 467/520 | 461/520 | 1% |
+| **zero-shot control** | **§5.4** | **18/120** | **6/120** | **67%** |
+
+**The paper's spine does not move.** §4.1's cliff is 79/80 vs 22/80,
+p = 8.9e-13, and 68/80 vs 17/80, p = 7.5e-13, under the bound — and the nudge
+lands preferentially on the *zero-fact* side (0/40 at op0, 10/40 at op9), so it
+works against the cliff rather than making it. §4.3/4.4's rule-count arms
+contain **zero** nudged-and-solved episodes on either side, so both p-values
+are unchanged to the digit. `outputs/taskfamily` is 0/320 nudged. §4.2's
+counterfactual arm was 12/40 and 8/40 nudged and solved 0 and 1 of those.
+
+**Three places move**, and each was handled differently rather than blanket
+re-run:
+
+- **§5.4's zero-shot control was the worst — 47.5% of its exception episodes
+  nudged, and *all six* of its `vehicle_form` solves among them.** No amount
+  of ablation on this cell would have been cheap or clean: the nudge fires
+  only on already-stuck episodes, so nudged and non-nudged episodes were never
+  comparable, and disentangling them would need a fresh run of the whole
+  control. Judged not worth it, because the question it was answering — can
+  the model produce this rule from world knowledge alone, with no curriculum —
+  is already answered better by the generation probe (§4.2b), which cannot be
+  touched by this nudge at all (a single blind LLM call, no browser loop, no
+  steps, nothing for a stuck-pattern nudge to fire on). **Resolution: the
+  `vehicle_form`/`billing_form` zero-shot numbers and the "+40 constant" claim
+  are retired from §5.4, not caveated.** What remains there — `form_rules`
+  gaining nothing from the curriculum — is nudge-free (0/40 nudged, 0/40
+  solved either way) and is the section's actual point.
+- **§4.1's within-region p = 1.000**, which compares a 0/40-nudged op0 arm
+  against a 20–40%-nudged op3 arm and flips to **28/40 vs 40/40, p = 0.000185**
+  under the bound. Left as a caveat in §4.1 rather than retired: unlike the
+  zero-shot pair, nothing else in the paper already answers this question, so
+  it stays with its caveat attached pending the (optional, ~40-episode)
+  vehicle op3/op9 ablation in `scripts/run_nudge_ablation_sweep.sh`
+  (`CELL=vehicle`).
+- **§4.3's vehicle port**, standard arm at op9: 23/40 → 16/40 under the bound.
+  Reported as a caveat where that number is used; not re-run, since it does
+  not anchor a headline claim the way §4.1's within-region comparison does.
+
+**A claim withdrawn the same day it was written.** The first version of this
+section said §5.6's deepseek prompting anomaly was "entangled with the
+harness", because the nudge duplicates the escalation instruction §5.6
+attributes it to. The bound refutes that:
+`outputs/rulecount_billing/deepseek/2rule` has 4 nudged episodes in 64 and
+**zero** nudged-and-solved, so the nudge cannot have produced any of the solves
+in 5/22 vs 18/22 (p = 0.000203, unchanged). §5.6's proposed mechanism may still
+be wrong; the harness is not why.
+
+**What is still open.** Only the §4.1 within-region caveat. `CELL=vehicle` in
+`scripts/run_nudge_ablation_sweep.sh` runs grok × vehicle at op9 and op3, ~40
+episodes, and would replace that caveat with a measured number either way.
+`CELL=zeroshot` remains available in the script but is not part of the plan;
+see the retirement above. `CELL=rulecount` was never needed — zero
+nudged-and-solved episodes in that dataset.
+
+**This is disclosure, not a result.** It goes in the methods regardless of what
+the ablation finds — the nudge existing and firing is what warrants it, not it
+having an effect. A null would be reported as a measured null. **Do not**
+promote any of this into a contribution; like §5.6 it is data hygiene the
+project caught, and treating it as a finding would be reaching.
+
 ---
 
 # 6. Do not claim these
@@ -590,6 +793,22 @@ finding would be reaching.
   below opacity 0, on every model, with and without curriculum — an anchor
   for the availability axis, not a measurement.
 - **Do not** claim the cliff is graded, or that levels 4–9 differ.
+- **Do not** present the fact-count column of §3.2's ladder as a measured
+  independent variable. Levels 0–3 are one empirical tier (20/20 · 20/20 ·
+  20/20 · 19/20 on the one model that ran all four).
+- **Do not** cite §4.1's within-region p = 1.000 without the nudge-exposure
+  caveat attached to it, or §5.1's inertness without the §5.7 pointer.
+- **Do not** cite a `vehicle_form` or `billing_form` zero-shot recovery rate.
+  They were retired from §5.4, not merely caveated — all six of the
+  `vehicle_form` solves were nudged episodes and there is no way to recover
+  the un-nudged rate from these logs. Use the generation probe (§4.2b) for
+  this question instead.
+- **Do not** repeat the claim that §5.6's anomaly is entangled with the nudge.
+  It was asserted in §5.7's first draft and refuted by the bound the same day:
+  zero nudged-and-solved episodes in that dataset.
+- **Do not** describe any published cell as nudge-free. The published corpus
+  predates `harness_nudges` logging; exposure there is reconstructed by replay,
+  and only the two ablation cells are directly measured.
 - **Do not** claim a 3-rule result. It was costed and skipped: no clean
   second independent concept exists in these forms, so any 3-rule arm would
   confound cycle-count with availability.
@@ -695,10 +914,12 @@ resolved framing:
    against traces; the placebo control not yet run; the deepseek prompting
    confound (§5.6) disclosed and unpooled.
 
-**Cut first if over length:** Fig 3, the zero-shot decomposition (§5.4), the
-formation/execution split (which also removes the classifier caveat), the
-full count-arm build-up in §4.4 (compress to 2 sentences — the binary result
-in §4.4a is what needs the space).
+**Cut first if over length:** Fig 3, the formation/execution split (which
+also removes the classifier caveat), the full count-arm build-up in §4.4
+(compress to 2 sentences — the binary result in §4.4a is what needs the
+space). §5.4's zero-shot decomposition was already cut down to its
+nudge-free half (§5.7); do not restore the retired vehicle/billing numbers to
+recover length.
 
 ### 8.3 Sentences that are safe to write
 
@@ -734,7 +955,8 @@ trace analysis land):
 | "Any changing feedback would do this, not truthful progress specifically" | **open as of 2026-08-25** — the yoked placebo control is designed to answer this and has not been run yet. Say so plainly if asked before it lands; do not claim the answer in advance. |
 | "The effect is strongest on one model" | true, and disclosed: grok is unambiguous, deepseek is directionally consistent but confounded/underpowered — not hidden, reported with the reasons |
 | "Availability may conflate failure to generate with a strong competing prior" | acknowledged in §1/§4.2 wording — "could/couldn't produce this rule unaided" does not distinguish never-generated from generated-at-low-rank |
-| "It's a step-budget artifact" | 24-step arm: 50% vs 55%, and failures ended in *wrong* states, not nearly-right ones |
+| "It's a step-budget artifact" | 24-step arm: 50% vs 55%, and failures ended in *wrong* states, not nearly-right ones. Note the harness can also end an episode early (§3.3) — 19/2,666 exception episodes, so it does not carry this, but say the number rather than implying `max_steps` is the only stopping rule |
+| "Your harness told the agent the answer" | the sharpest available objection, and §3.3/§5.7 concede the setup rather than deny it: the nudge names candidate repairs, fires in 15.4% of zero-fact exception episodes, and reaches the control arm more often than the treatment arm. The worst-case bound clears every headline claim; the one number it could not clear (§5.4's zero-shot vehicle/billing rates) was retired rather than kept. Point at §5.7. Do **not** argue it away — the disclosure and the retirement are the answer |
 | "One model" | two models on the count effect; stratified CMH on the mechanism; binary-progress primary result is grok-only and disclosed as such |
 | "This is the Wason content effect" | cite it first; claim the quantification |
 | "Synthetic forms" | control is the point. Concede it. |
@@ -806,6 +1028,7 @@ python scripts/report_all_results.py --write   # regenerate RESULTS.md
 python scripts/make_figures.py                 # regenerate figures + captions
 python scripts/opacity_table.py                # ladder only
 python scripts/rulecount_table.py              # rule-count family + reversions
+python scripts/nudge_table.py                  # harness nudge exposure (methods, 3.3/5.7)
 .venv/bin/pytest tests/ -q --ignore=tests/test_end_to_end.py   # 167 passing
 ```
 
@@ -816,7 +1039,8 @@ python scripts/rulecount_table.py              # rule-count family + reversions
 | opacity ladders | `outputs/isolation{1,2,3}_*` |
 | minimal pair | `outputs/counterfactual_billing/` |
 | rule-count family | `outputs/rulecount_billing/`, `outputs/rulecount_vehicle/` |
-| zero-shot control (v2 reportable) | `outputs/zeroshot_control_v2/` |
+| zero-shot control (`form_rules` half only — §5.7) | `outputs/zeroshot_control_v2/` |
+| nudge ablation (§5.7) | `outputs/nudge_ablation/` |
 | generation probes | `outputs/hypothesis_generation*/` |
 | plausibility ratings | `outputs/rule_plausibility/` |
 | classifier validation | `outputs/classifier_validation*/` |

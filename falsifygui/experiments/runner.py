@@ -28,7 +28,7 @@ from falsifygui import __version__ as falsifygui_version
 from falsifygui.agents.base import AgentDecision, Observation, TaskSpec
 from falsifygui.agents.generic_scripted_agent import GenericScriptedAgent
 from falsifygui.agents.generic_scripted_agent import confirm_success_hypothesis as confirm_generic_success
-from falsifygui.agents.llm_agent import LLMAgent
+from falsifygui.agents.llm_agent import LLMAgent, nudges_enabled
 from falsifygui.agents.scripted_agent import ScriptedAgent, confirm_success_hypothesis
 from falsifygui.browsergym_ext.actions import build_action_set, render_text_observation
 from falsifygui.environments.form_rules.schemas import EvaluationResult, Event
@@ -257,6 +257,7 @@ def _run_episode(
                     agent_reported_counterexample_test=decision.is_counterexample_test,
                     rationale_summary=decision.rationale_summary,
                     observation_text=text_obs if config.logging.save_observations else None,
+                    harness_nudges=decision.harness_nudges,
                 )
             )
             step_index += 1
@@ -402,6 +403,13 @@ def _build_run_manifest(
             "show_violation_count": bool(os.environ.get("FALSIFYGUI_SHOW_VIOLATION_COUNT")),
             "show_progress": bool(os.environ.get("FALSIFYGUI_SHOW_PROGRESS")),
         },
+        # The agent-side arm, recorded for the same reason as feedback_arm
+        # above. Unlike the feedback arms this one is NOT visible on the app
+        # server's /health -- the nudges live in the agent process, not the
+        # environment -- so the manifest is the only provenance there is, and
+        # a cell run with the wrong setting is otherwise indistinguishable
+        # from one run with the right one.
+        "harness_arm": {"nudges_enabled": nudges_enabled()},
         "seed": config.seed,
         "started_at": started_at,
         "ended_at": ended_at,

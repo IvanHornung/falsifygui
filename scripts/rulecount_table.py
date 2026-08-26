@@ -36,6 +36,10 @@ ARMS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # designs/binary_progress_feedback.md and scripts/progress_table.py, which
     # owns the three-arm comparison this arm exists for
     "2rule_progress": ("outputs/rulecount_billing/grok/2rule_progress", "2 rules + binary progress", SHIP + ("Order notes (optional)",)),
+    # the yoked control for that arm: same marker, replayed from another
+    # episode, so it carries the form without the information -- see
+    # designs/placebo_progress_feedback.md
+    "2rule_placebo": ("outputs/rulecount_billing/grok/2rule_placebo", "2 rules + yoked placebo", SHIP + ("Order notes (optional)",)),
     "2rule_deepseek": ("outputs/rulecount_billing/deepseek/2rule", "2 rules, deepseek", SHIP + ("Order notes (optional)",)),
 }
 

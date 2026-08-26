@@ -255,6 +255,46 @@ STUCK_GIVE_UP_THRESHOLD = 6
 # alternated fill(same bid) / click(submit), every hypothesis about "format".
 REPEATED_RESUBMIT_GIVE_UP_THRESHOLD = 3
 
+# All three nudges above, and both give-up thresholds, are HARNESS
+# INTERVENTIONS: text the runtime injects into the agent's context that no
+# condition in the experiment asked for. They are on by default because they
+# were added to stop real, observed pathologies burning real API calls -- but
+# they are not free, and two properties make them a measurement hazard rather
+# than a mere implementation detail:
+#
+#   1. They are condition-blind. _RESUBMIT_LOOP_NUDGE in particular tells the
+#      agent to "consider structurally different hypotheses" after a category
+#      of fix has failed -- which is a paraphrase of the paragraph that
+#      DISTINGUISHES the falsification system prompt from the standard one
+#      (both were added in the same commit, 16ad1f7). So the harness
+#      administers part of the treatment to the control arm.
+#   2. They fire almost exclusively in the zero-fact opacity cells: replayed
+#      over the 2,666 logged exception episodes, _RESUBMIT_LOOP_NUDGE fired in
+#      0/766 episodes at opacity 0-2 and ~15% of every cell at opacity 4-9 --
+#      i.e. exactly the cells every headline result is computed from. It also
+#      fired MORE often in `standard` (175/1360) than in `falsification`
+#      (129/1306), p=0.017, which would attenuate any real prompting effect
+#      toward the null by construction.
+#
+# FALSIFYGUI_DISABLE_NUDGES=1 turns all of it off -- no nudge text, no
+# hard-stop -- so the ablation arm can measure how much of a result is the
+# environment and how much is the harness. An env var rather than a config
+# field, matching FALSIFYGUI_SHOW_VIOLATION_COUNT / FALSIFYGUI_SHOW_PROGRESS:
+# this is an experimental arm, not a property of the agent, and threading it
+# through the config schema would imply otherwise. It is recorded per-run in
+# run_manifest.json and per-step in `TrajectoryStep.harness_nudges`, so no
+# future analysis has to reconstruct it from action sequences the way this
+# comment's numbers had to be.
+def nudges_enabled() -> bool:
+    return not os.environ.get("FALSIFYGUI_DISABLE_NUDGES")
+
+
+# Stable identifiers for the nudge/stop interventions, logged per step so an
+# analysis can condition on "was this episode nudged" directly.
+NUDGE_STUCK = "stuck_page_unchanged"
+NUDGE_NO_SUBMIT = "no_submit_streak"
+NUDGE_RESUBMIT_LOOP = "repeated_single_field_resubmit"
+
 _RESUBMIT_LOOP_NUDGE = (
     "\nYou have now resubmitted more than once while only ever changing one "
     "field ({bid}), each time with a variation on the same value. If "
@@ -395,7 +435,11 @@ class LLMAgent:
         # pass before the first-ever submission is normal, expected, and
         # can legitimately run past this threshold on a form with many
         # fields; it isn't the stuck pattern this guards against.
-        if self._has_submitted_once and self._turns_since_submit >= STUCK_GIVE_UP_THRESHOLD:
+        if (
+            nudges_enabled()
+            and self._has_submitted_once
+            and self._turns_since_submit >= STUCK_GIVE_UP_THRESHOLD
+        ):
             self._gave_up = True
             self._last_observation_text = observation.text
             return _give_up_decision(
@@ -403,7 +447,7 @@ class LLMAgent:
                 "despite escalating nudges to do so"
             )
 
-        if _is_repeated_single_field_resubmit(
+        if nudges_enabled() and _is_repeated_single_field_resubmit(
             self._recent_resubmit_bid_sets, REPEATED_RESUBMIT_GIVE_UP_THRESHOLD
         ):
             self._gave_up = True
@@ -420,20 +464,28 @@ class LLMAgent:
             f"URL: {observation.url}\n"
             f"Last action error: {observation.last_action_error or '(none)'}\n"
         )
-        if self._page_unchanged_streak == 1:
-            user_turn += _STUCK_NUDGE
-        if self._has_submitted_once and self._turns_since_submit >= 3:
-            user_turn += _NO_SUBMIT_NUDGE.format(count=self._turns_since_submit)
-        if len(self._recent_resubmit_bid_sets) >= 2:
-            last_two = self._recent_resubmit_bid_sets[-2:]
-            if last_two[0] == last_two[1] and len(last_two[0]) == 1:
-                bid = next(iter(last_two[0]))
-                user_turn += _RESUBMIT_LOOP_NUDGE.format(bid=bid)
+        fired: list[str] = []
+        if nudges_enabled():
+            if self._page_unchanged_streak == 1:
+                user_turn += _STUCK_NUDGE
+                fired.append(NUDGE_STUCK)
+            if self._has_submitted_once and self._turns_since_submit >= 3:
+                user_turn += _NO_SUBMIT_NUDGE.format(count=self._turns_since_submit)
+                fired.append(NUDGE_NO_SUBMIT)
+            if len(self._recent_resubmit_bid_sets) >= 2:
+                last_two = self._recent_resubmit_bid_sets[-2:]
+                if last_two[0] == last_two[1] and len(last_two[0]) == 1:
+                    bid = next(iter(last_two[0]))
+                    user_turn += _RESUBMIT_LOOP_NUDGE.format(bid=bid)
+                    fired.append(NUDGE_RESUBMIT_LOOP)
         self._messages.append({"role": "user", "content": user_turn})
         self._messages = self._truncate_history(self._messages)
 
         raw_reply = self._client.complete(self._messages)
         decision = self._parse_decision(raw_reply)
+        # Harness-owned, always overwritten: a model that emits its own
+        # `harness_nudges` in the JSON must not be able to forge this.
+        decision.harness_nudges = fired
 
         self._messages.append({"role": "assistant", "content": raw_reply})
         self._hypotheses_seen.extend(decision.hypotheses)
@@ -457,7 +509,7 @@ class LLMAgent:
             steps_taken=self._steps,
             final_hypotheses=self._hypotheses_seen[-3:],
             gave_up=self._gave_up,
-            extra={"condition": self.condition},
+            extra={"condition": self.condition, "nudges_enabled": nudges_enabled()},
         )
 
     @staticmethod

@@ -46,6 +46,15 @@ itself, not information about the rule, and would silently advantage
 whichever condition/opacity level happens to pre-empt the agent's actual
 confusion. Facts only.
 
+This invariant binds the ENVIRONMENT, and the agent harness broke it from the
+other side: llm_agent.py's _RESUBMIT_LOOP_NUDGE tells the agent the field "may
+need to be left blank" or that "the requirement may depend on another field's
+value" -- for a forbidden_if rule, the repair and the scope. It fires in ~15%
+of zero-fact exception episodes, i.e. precisely where the ladder is supposed
+to be saying nothing. Holding this file to "facts only" is necessary but not
+sufficient; the agent-facing text is the union of what this file emits and
+what the harness appends. See designs/harness_nudge_ablation.md.
+
 The fact checklist above (FIELD/COND/RULE/ACTION) doesn't catch every way a
 "zero fact" message can still narrow the space of plausible causes. Level 4's
 text was originally "...one of the submitted fields," which scores 0 on the
@@ -182,8 +191,19 @@ def append_violation_count(message: str, violated: list[str]) -> str:
     """
     if not os.environ.get("FALSIFYGUI_SHOW_VIOLATION_COUNT"):
         return message
+    assert_single_feedback_arm()
     n = len(violated)
     return f"{message} ({n} issue{'' if n == 1 else 's'} remaining)"
+
+
+# The mutually exclusive feedback arms, as env var -> flag name. Adding an arm
+# here is what makes it visible on /health, checked by the runner's port-reuse
+# guard, and refused in combination with the others.
+_ARM_ENV_VARS = {
+    "FALSIFYGUI_SHOW_VIOLATION_COUNT": "show_violation_count",
+    "FALSIFYGUI_SHOW_PROGRESS": "show_progress",
+    "FALSIFYGUI_SHOW_PLACEBO_PROGRESS": "show_placebo_progress",
+}
 
 
 def feedback_arm_flags() -> dict[str, bool]:
@@ -195,10 +215,24 @@ def feedback_arm_flags() -> dict[str, bool]:
     lost a sweep to exactly that: a server started for one arm silently serving
     another. A directory name is not evidence of what the server did; this is.
     """
-    return {
-        "show_violation_count": bool(os.environ.get("FALSIFYGUI_SHOW_VIOLATION_COUNT")),
-        "show_progress": bool(os.environ.get("FALSIFYGUI_SHOW_PROGRESS")),
-    }
+    return {flag: bool(os.environ.get(env)) for env, flag in _ARM_ENV_VARS.items()}
+
+
+def assert_single_feedback_arm() -> None:
+    """Refuses to run with more than one feedback arm enabled.
+
+    The arms are a comparison, so a cell that quietly ran with two of them
+    would be uninterpretable and very hard to notice after the fact. Raising
+    beats silently resolving a precedence order. Checked from every appender
+    rather than once at import, because the switches are per-process env vars
+    that a test (or a stray `export`) can change after import.
+    """
+    active = [env for env in _ARM_ENV_VARS if os.environ.get(env)]
+    if len(active) > 1:
+        raise RuntimeError(
+            f"{' and '.join(sorted(active))} are all set; these are competing feedback "
+            "arms and must never run in the same process."
+        )
 
 
 def append_progress_marker(
@@ -243,11 +277,7 @@ def append_progress_marker(
     """
     if not os.environ.get("FALSIFYGUI_SHOW_PROGRESS"):
         return message
-    if os.environ.get("FALSIFYGUI_SHOW_VIOLATION_COUNT"):
-        raise RuntimeError(
-            "FALSIFYGUI_SHOW_PROGRESS and FALSIFYGUI_SHOW_VIOLATION_COUNT are both set; "
-            "these are competing feedback arms and must never run in the same process."
-        )
+    assert_single_feedback_arm()
     if previous_violated is None:
         return message
     return f"{message} ({'progress made' if len(violated) < len(previous_violated) else 'no progress'})"

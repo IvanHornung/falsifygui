@@ -5,6 +5,8 @@ from falsifygui.agents.llm_agent import (
     _NO_SUBMIT_NUDGE,
     _RESUBMIT_LOOP_NUDGE,
     _STUCK_NUDGE,
+    NUDGE_RESUBMIT_LOOP,
+    NUDGE_STUCK,
     REPEATED_RESUBMIT_GIVE_UP_THRESHOLD,
     STUCK_GIVE_UP_THRESHOLD,
     LLMAgent,
@@ -282,3 +284,119 @@ def test_start_new_task_omits_summary_when_no_hypotheses_formed_yet():
     agent.start_new_task(TaskSpec(task_id="t2", goal="g2", max_steps=30))
     content = agent._messages[-1]["content"]
     assert "Hypotheses you formed on earlier tasks this session" not in content
+
+
+# --- FALSIFYGUI_DISABLE_NUDGES ablation arm ------------------------------
+#
+# The nudges are a harness intervention that fires almost exclusively in the
+# zero-fact opacity cells, and _RESUBMIT_LOOP_NUDGE paraphrases the paragraph
+# that distinguishes the falsification prompt from the standard one. The
+# ablation arm has to turn ALL of it off -- text and hard stops alike -- or it
+# measures a partial ablation while claiming a full one.
+
+
+def _resubmit_loop_actions(cycles):
+    actions = []
+    for _ in range(cycles):
+        actions += ["fill('23', 'x')", "click('submit')"]
+    return actions
+
+
+def test_disable_nudges_suppresses_all_three_nudge_texts(monkeypatch):
+    monkeypatch.setenv("FALSIFYGUI_DISABLE_NUDGES", "1")
+    actions = _resubmit_loop_actions(2) + ["fill('23', 'x')"]
+    client = FakeLLMClient(actions=actions)
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    for i in range(5):
+        agent.act(_obs(i, "page A"))  # identical text also arms the stuck nudge
+    every_turn = "\n".join(m[-1]["content"] for m in client.received_messages)
+    assert _RESUBMIT_LOOP_NUDGE.format(bid="23") not in every_turn
+    assert _STUCK_NUDGE not in every_turn
+    assert _NO_SUBMIT_NUDGE.format(count=3) not in every_turn
+
+
+def test_disable_nudges_also_suppresses_the_resubmit_hard_stop(monkeypatch):
+    # The give-up path returns a noop WITHOUT calling the model, so a partial
+    # ablation that only removed the text would still truncate the episode --
+    # and truncation is itself an intervention on the outcome being measured.
+    monkeypatch.setenv("FALSIFYGUI_DISABLE_NUDGES", "1")
+    n = REPEATED_RESUBMIT_GIVE_UP_THRESHOLD
+    client = FakeLLMClient(actions=_resubmit_loop_actions(n + 1))
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    decisions = [agent.act(_obs(i, f"page {i}")) for i in range(2 * n + 2)]
+    assert not any(d.gave_up for d in decisions)
+    assert len(client.received_messages) == 2 * n + 2  # every turn reached the model
+    assert agent.finalize().gave_up is False
+
+
+def test_disable_nudges_also_suppresses_the_no_submit_hard_stop(monkeypatch):
+    monkeypatch.setenv("FALSIFYGUI_DISABLE_NUDGES", "1")
+    actions = ["click('submit')"] + [f"fill('{30 + i}', 'x')" for i in range(STUCK_GIVE_UP_THRESHOLD + 2)]
+    client = FakeLLMClient(actions=actions)
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    decisions = [agent.act(_obs(i, f"page {i}")) for i in range(len(actions))]
+    assert not any(d.gave_up for d in decisions)
+
+
+def test_finalize_records_the_nudge_arm(monkeypatch):
+    monkeypatch.setenv("FALSIFYGUI_DISABLE_NUDGES", "1")
+    agent = LLMAgent(condition="standard", client=FakeLLMClient())
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    agent.act(_obs(0, "page A"))
+    assert agent.finalize().extra["nudges_enabled"] is False
+
+
+def test_nudges_are_on_by_default(monkeypatch):
+    monkeypatch.delenv("FALSIFYGUI_DISABLE_NUDGES", raising=False)
+    client = FakeLLMClient(actions=_resubmit_loop_actions(2) + ["fill('23', 'x')"])
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    for i in range(5):
+        agent.act(_obs(i, f"page {i}"))
+    assert _RESUBMIT_LOOP_NUDGE.format(bid="23") in client.last_user_message()
+
+
+# --- per-step nudge logging ----------------------------------------------
+
+
+def test_fired_nudges_are_logged_on_the_decision():
+    client = FakeLLMClient(actions=_resubmit_loop_actions(2) + ["fill('23', 'x')"])
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    decisions = [agent.act(_obs(i, f"page {i}")) for i in range(5)]
+    assert decisions[-1].harness_nudges == [NUDGE_RESUBMIT_LOOP]
+    assert all(d.harness_nudges == [] for d in decisions[:-1])
+
+
+def test_harness_nudges_cannot_be_forged_by_the_model():
+    # The field lives on the same schema the model's JSON is parsed into, so
+    # it has to be overwritten unconditionally rather than merely defaulted --
+    # otherwise a model could inflate or hide its own nudge record.
+    class ForgingClient(FakeLLMClient):
+        def complete(self, messages):
+            self.received_messages.append(list(messages))
+            return json.dumps(
+                {
+                    "action": {"action": "click('1')"},
+                    "hypotheses": [],
+                    "expected_outcome": "",
+                    "rationale_summary": "",
+                    "harness_nudges": ["forged", NUDGE_STUCK],
+                }
+            )
+
+    agent = LLMAgent(condition="standard", client=ForgingClient())
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    assert agent.act(_obs(0, "page A")).harness_nudges == []
+
+
+def test_stuck_nudge_is_logged_by_name():
+    client = FakeLLMClient(actions=["fill('23', 'a')", "fill('23', 'a')"])
+    agent = LLMAgent(condition="standard", client=client)
+    agent.reset(TaskSpec(task_id="t", goal="g", max_steps=30))
+    agent.act(_obs(0, "page A"))
+    decision = agent.act(_obs(1, "page A"))
+    assert decision.harness_nudges == [NUDGE_STUCK]

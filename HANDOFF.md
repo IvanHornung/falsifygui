@@ -208,7 +208,44 @@ specific reason.
 
 ## 2a. What's next, ranked — as of 2026-08-25
 
-1. **The yoked placebo control — highest priority.** A marker that varies
+0. **The harness nudge — found, bounded, mostly resolved without a re-run.**
+   Registered design: `designs/harness_nudge_ablation.md`. Exposure numbers:
+   `python scripts/nudge_table.py`. Full account: PAPER.md §5.7.
+
+   `agents/llm_agent.py` injects a nudge naming candidate repairs ("the field
+   may need to be left blank…") whenever it detects a reformat loop. It is
+   condition-blind, it fires in 15.4% of zero-fact exception episodes and only
+   2.2% of fact-tier ones, and it reaches `standard` more often than
+   `falsification` (12.9% vs 9.9%, p = 0.0148). It went in as the runtime
+   "safety net" for the falsification prompt's escalation paragraph, in the
+   same commit — which is how a piece of the treatment ended up in the control.
+
+   **The worst-case bound (assume every nudged solve would have failed) says
+   the paper's spine is fine.** §4.1's cliff goes p = 8.9e-13 → 7.5e-13,
+   §4.3/4.4's rule-count arms are unchanged to the digit (zero nudged-and-
+   solved episodes on either side), `outputs/taskfamily` is 0/320 nudged, and
+   §4.2's minimal pair moves by one episode. The observability contribution
+   the paper is now framed around does not depend on this at all.
+
+   **What was actually at risk, and what was done about each:**
+   - §5.4's zero-shot control — 47.5% nudged, *all six* `vehicle_form` solves
+     among them, no way to recover the un-nudged rate from these logs.
+     **Retired, not re-run**: the same question is already answered by the
+     generation probe (§4.2b), which is structurally immune (a single blind
+     LLM call, no browser loop, nothing for a stuck-pattern nudge to fire on).
+     §5.4 now reports only its nudge-free `form_rules` half.
+   - §4.1's within-region null (op0 0/40 nudged vs op3 20–40%, flipping to
+     p = 0.000185 under the bound) — **left open**, caveated in §4.1, with a
+     cheap (~40-episode) ablation available via `CELL=vehicle` in
+     `scripts/run_nudge_ablation_sweep.sh` if it's worth closing before
+     submission.
+   - §4.3's vehicle port (23/40 → 16/40 standard) — caveated where cited, not
+     re-run; it doesn't anchor a headline claim.
+
+   Nothing here is a contribution — it is data hygiene, disclosed in
+   PAPER.md §3.3/§5.7 regardless of outcome.
+
+1. **The yoked placebo control.** A marker that varies
    token-for-token like the truthful binary signal but is independent of
    actual progress (e.g. alternates or is randomized rather than computed
    from `|V(x_t)| < |V(x_prev)|`). This is the control that rules out "any
@@ -333,6 +370,24 @@ and fixed, and the fixes are why unattended packages now complete:
    but no manifest, was not skipped on resume, and the retry appended onto the
    dead run's episodes. Now truncates manifest-less directories only.
 
+4. **The harness talks to the agent, and it is not a condition.** Three nudge
+   texts and two hard stops in `agents/llm_agent.py`, on by default. They exist
+   for good reasons (each was added after a real observed pathology burned real
+   API calls) but they are an intervention on the thing being measured, they
+   fire unevenly across opacity rungs and prompting conditions, and the
+   `_RESUBMIT_LOOP_NUDGE` text names repairs that `feedback.py` is explicitly
+   forbidden from naming at any opacity. `FALSIFYGUI_DISABLE_NUDGES=1` turns
+   them off; every run records the arm in `run_manifest.json` under
+   `harness_arm`, and every step records what fired in
+   `TrajectoryStep.harness_nudges`. **Before adding another one, ask what it
+   tells the agent that the environment is not allowed to tell it.**
+
+**Provenance gotcha:** unlike the feedback arms, the nudge switch is *not*
+visible on the app server's `/health`, because the nudges live in the agent
+process rather than the environment. `_assert_feedback_arm_matches` cannot
+catch a mis-set cell. The run manifest is the only provenance there is — the
+ablation runner reads it back after every cell for exactly this reason.
+
 **Monitoring gotcha:** `pgrep -f "falsifygui.cli run"` matches the *monitoring
 shell itself*, because that shell's command text contains the pattern. Check
 `pgrep -f "bin/python -m falsifygui"` instead, or you will see phantom
@@ -346,6 +401,16 @@ processes that are your own watcher.
   in-progress edit once and mis-attributed it across two commits.
 - **Do not tune a classifier on its own validation sample.** Fix, then
   re-validate on a fresh seed.
+- **Do not freeze the `condition` axis to `standard` to save compute yet.**
+  It is the obvious saving — the axis is inert in seven of eight arms and 50%
+  of every sweep goes to it — but the contrast that established "inert" was
+  measured through a nudge that paraphrases the falsification prompt and
+  reached the control arm *more* often. Freezing the axis on that basis would
+  bake in a null that has not been cleanly measured. Run the ablation (§2a.0)
+  first; if the axis is still inert without the nudge, freeze it then and
+  spend the freed compute on replicates. Expect it to survive: the one arm
+  with a real prompting gap (§5.6) has zero nudged-and-solved episodes, so the
+  nudge cannot have been driving it either way.
 - **Declare sweep paths in a registry, never glob for them.**
   `outputs/isolation1_vehicle_opacity_sweep` is a string prefix of `..._grok`,
   so a `root/**` glob reaches into the sibling arm. That bug dropped a model's
@@ -367,5 +432,8 @@ processes that are your own watcher.
 python scripts/report_all_results.py --write   # RESULTS.md, all numbers
 python scripts/opacity_table.py                # ladder only
 python scripts/rulecount_table.py              # rule-count family + reversions
+python scripts/nudge_table.py                  # harness nudge exposure
+python scripts/nudge_table.py --cell vehicle   # + the ablation, once it has run
+python scripts/nudge_table.py --verify-replay  # replayed vs logged nudge firings
 .venv/bin/pytest tests/ -q --ignore=tests/test_end_to_end.py
 ```

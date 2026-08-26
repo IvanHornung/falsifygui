@@ -8,7 +8,19 @@ instructs the agent to escalate out of a failing category of fix (e.g.
 repeated reformatting) into a genuinely different kind of hypothesis after
 that category has failed more than once -- a standing instruction meant to
 make a category-level pivot the norm rather than something that only
-happens via llm_agent.py's runtime _RESUBMIT_LOOP_NUDGE safety net. The
+happens via llm_agent.py's runtime _RESUBMIT_LOOP_NUDGE safety net.
+
+CAUTION, and the reason that pairing is not as tidy as it sounds: the nudge
+is condition-blind, so the "safety net" delivers a paraphrase of THIS
+paragraph to the standard arm as well -- and, because falling into a
+reformat loop is what triggers it, it reaches the standard arm MORE often
+(12.9% vs 9.9% of exception episodes, p=0.0148). The standard-vs-
+falsification contrast is therefore measured through a partial dose of the
+treatment given to the control. See llm_agent.py::nudges_enabled and
+designs/harness_nudge_ablation.md; do not read PAPER.md 5.1's "inert" as a
+clean null until that ablation has run.
+
+The
 wording is deliberately generic (no environment-specific vocabulary like
 "phone" or "format") so it generalizes across form_rules, billing_form,
 vehicle_form, and any future environment without leaking which family of

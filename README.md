@@ -319,6 +319,22 @@ Computed by `falsifygui/metrics/aggregate.py` from `episodes.jsonl` /
 
 ## 15. Known limitations
 
+- **The LLM agent harness injects text of its own, and it is not a
+  condition.** `agents/llm_agent.py` appends up to three "nudges" to the user
+  turn on a detected stuck pattern, and hard-stops the episode if two of them
+  persist. They were each added after a real observed pathology, but they are
+  an intervention on the behaviour being measured: they fire unevenly across
+  opacity rungs (15.4% of zero-fact exception episodes vs 2.2% of fact-tier
+  ones) and across prompting conditions (12.9% `standard` vs 9.9%
+  `falsification`), and `_RESUBMIT_LOOP_NUDGE` names candidate repairs that
+  `form_rules/feedback.py` is explicitly forbidden from naming at any opacity
+  ("facts only"). Set `FALSIFYGUI_DISABLE_NUDGES=1` to turn all of it off.
+  Every run records the arm in `run_manifest.json` (`harness_arm`) and every
+  step records which nudges fired (`TrajectoryStep.harness_nudges`); note the
+  arm is **not** on the app's `/health`, since the nudges live in the agent
+  process rather than the environment. Exposure:
+  `python scripts/nudge_table.py`. Registered ablation:
+  `designs/harness_nudge_ablation.md`.
 - **Python 3.13 is not supported yet.** `browsergym-core==0.14.3` pins
   `playwright==1.44`, which pulls in `greenlet==3.0.3` -- a version with no
   prebuilt wheel for Python 3.13 on recent macOS/clang, so `pip install`

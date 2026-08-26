@@ -115,4 +115,5 @@ def test_health_reports_the_arm(client):
     assert client.get("/health").json()["feedback_arm"] == {
         "show_violation_count": False,
         "show_progress": True,
+        "show_placebo_progress": False,
     }

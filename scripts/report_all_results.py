@@ -177,6 +177,26 @@ def pct(ok: int, n: int) -> str:
     return f"{ok}/{n} ({100 * ok // n}%)" if n else "—"
 
 
+def rate_by_condition(root: str, opacity: int | None = None) -> dict[str, tuple[int, int]]:
+    """Exception-task solve rate split by `standard` / `falsification`.
+
+    Separate from `rate()` because several arms in this project turned out not
+    to license pooling the two prompting conditions together -- see "Prompting
+    condition" below -- and a caller that needs the split should not have to
+    re-walk the episodes itself.
+    """
+    agg: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    for ep in episodes(root):
+        if not ep.get("is_exception_task"):
+            continue
+        if opacity is not None and ep.get("feedback_opacity") != opacity:
+            continue
+        cell = agg[ep.get("condition", "?")]
+        cell[0] += solved(ep)
+        cell[1] += 1
+    return {k: (v[0], v[1]) for k, v in agg.items()}
+
+
 def field_ids(ep) -> dict[str, str]:
     obs = ep["steps"][0].get("observation_text", "")
     return {m.group(1): m.group(2) for m in re.finditer(r"\[(\d+)\] textbox '([^']+)'", obs)}
@@ -214,6 +234,56 @@ OPACITY_ROOTS = {
     ("billing_form", "grok"): "outputs/isolation2_billing_opacity_sweep/grok",
     ("billing_form", "gpt5mini"): "outputs/isolation2_billing_opacity_sweep/gpt5mini",
 }
+def placebo_independence(root: str) -> dict | None:
+    """The true-vs-shown 2x2 for the yoked arm, read back from its own logs.
+
+    Lives here rather than being imported from scripts/progress_table.py so
+    that RESULTS.md stays regenerable from this one file, which is the whole
+    point of it. See designs/placebo_progress_feedback.md section 4 for why the
+    expectation is a null and why agreement near 68% is chance rather than a
+    leak.
+    """
+    cells = {(True, True): 0, (True, False): 0, (False, True): 0, (False, False): 0}
+    self_yoked = fallback = crossed = wrapped = shown_true = shown_total = 0
+    for f in glob.glob(f"{root}/*/opacity_9/**/events.jsonl", recursive=True):
+        for line in open(f):
+            if not line.strip():
+                continue
+            e = json.loads(line)
+            if e["event_type"] != "submission_failed":
+                continue
+            payload = e["payload"]
+            shown = payload.get("placebo_progress")
+            if shown is None:
+                continue
+            shown_total += 1
+            shown_true += bool(shown)
+            truth = payload.get("progress")
+            if truth is not None:
+                cells[(bool(truth), bool(shown))] += 1
+            self_yoked += payload.get("placebo_donor_episode_id") == e["episode_id"]
+            fallback += bool(payload.get("placebo_donor_by_fallback"))
+            crossed += bool(payload.get("placebo_donor_task_mismatch"))
+            wrapped += bool(payload.get("placebo_wrapped"))
+    n = sum(cells.values())
+    if not n:
+        return None
+    row = (cells[(True, True)] + cells[(True, False)]) / n
+    col = (cells[(True, True)] + cells[(False, True)]) / n
+    return {
+        "p": fisher(cells[(True, True)], cells[(True, False)],
+                    cells[(False, True)], cells[(False, False)]),
+        "n": n,
+        "agree": cells[(True, True)] + cells[(False, False)],
+        "chance": row * col + (1 - row) * (1 - col),
+        "shown_rate": shown_true / shown_total if shown_total else 0.0,
+        "self_yoked": self_yoked,
+        "fallback": fallback,
+        "crossed": crossed,
+        "wrapped": wrapped,
+    }
+
+
 RC = "outputs/rulecount_billing"
 RCV = "outputs/rulecount_vehicle"
 OPS = (0, 1, 2, 3, 4, 5, 6, 9)
@@ -531,6 +601,169 @@ def main() -> int:
                    "shrinks the population it is measured on. Full tables and the channel audit:",
                    "`python scripts/progress_table.py`.", "")
 
+    # ---- 5a-ter. placebo control: is the marker's TRUTH doing the work?
+    out(L, "### Placebo control — is the marker's *truth* doing the work?", "",
+        "`DERIVED`. The binary-progress manipulation changed two things at once: the",
+        "marker started carrying a true bit about the agent's last edit, and the failure",
+        "message stopped being byte-identical on every submission. The second is a",
+        "complete alternative explanation — a message that visibly changes is more",
+        "salient, and a varying parenthetical can break a resubmit loop by *looking* like",
+        "new evidence whether or not it is any. At a 96% solve rate that distinction is",
+        "the whole result, so it gets its own arm.", "",
+        "**The manipulation.** A fourth channel, identical to the truthful binary arm in",
+        "every rendered byte — same two words, same position, same bare `Error.` on the",
+        "first failure — except that the marker shown on this episode's failure *k* is the",
+        "marker some **other** episode of the truthful arm was shown on *its* failure *k*.",
+        "Yoked replay rather than a coin flip, because real progress sequences are",
+        "autocorrelated, their length is tied to how often the agent submitted, and their",
+        "marginal rate is 77% rather than 50%; a Bernoulli placebo would differ from the",
+        "truthful arm in frequency AND temporal structure, and a null could then be blamed",
+        "on either. Design and pre-registered predictions, written before this data",
+        "existed: `designs/placebo_progress_feedback.md`.", "",
+        "**Implementation.** `falsifygui/environments/form_rules/placebo.py`, enabled per",
+        "process by `FALSIFYGUI_SHOW_PLACEBO_PROGRESS` with the donor pool at",
+        "`FALSIFYGUI_PLACEBO_POOL` — the same env-var-switch discipline as the other arms,",
+        "reported on `/health` (now three flags) so the runner refuses to reuse a server",
+        "running a different arm. Donors are the truthful arm's own episodes, built by",
+        "`scripts/build_placebo_pool.py`: **75 donors** (40 digital, 35 pickup), **111",
+        "markers**, **77% `(progress made)`**. Assignment is a cyclic shift by one over",
+        "donors ordered by a hash of their episode id, within task — a derangement, so no",
+        "episode is ever yoked to itself and every donor is used exactly once. The draw",
+        "function is not given the violation set at all: the control's claim is guaranteed",
+        "by withholding the input rather than by promising not to use it. Every failure",
+        "logs both the TRUE progress verdict and the SHOWN marker, plus donor id, donor",
+        "index, wrap flag and fallback flags.", "",
+        "**Sanity check that changed the design, run before any episode cost anything.**",
+        "`scripts/check_placebo_independence.py` applies the yoking rule to the truthful",
+        "arm's own 75 episodes and cross-tabulates what each *would* have been shown",
+        "against what was true for it. The first version of the rule failed it: shifting",
+        "over donors sorted by episode id paired each episode with its neighbour in run",
+        "order, ids sort into contiguous blocks by prompting condition, and outcomes differ",
+        "sharply between those blocks — so the \"placebo\" agreed with the truth 84% of the",
+        "time against 68% expected, Fisher p < 1e-4. Ordering by a hash of the id instead",
+        "fixes it: pooled Fisher **p = 0.77**, agreement **76/111 (68%)** against **67%**",
+        "expected, no stratum of task × failure-ordinal significant, no episode yoked to",
+        "itself, assignment a bijection. Recorded because the failure mode is not obvious",
+        "from the design, and because it is the reason to trust the arm at all.", "",
+        "> **Independence is not disagreement.** Both margins sit near 80% `progress made`,",
+        "> so chance agreement is ≈ 68%, not 50%. The pre-declared test is a null on the",
+        "> 2×2 of true × shown, reported pooled and stratified by task × failure ordinal —",
+        "> those two are matched on deliberately and are common causes of both margins, and",
+        "> the agent already knows both. Observed agreement is always printed next to the",
+        "> chance expectation so \"they mostly agree\" is not misread as a leak.", "")
+
+    pb = rate(f"{RC}/grok/2rule_placebo", 9)
+    if pb[1] < 80:  # the full cell is 80 exception episodes; a partial sweep
+                     # in progress must not be reported as if it were the result
+        done = len(glob.glob(f"{RC}/grok/2rule_placebo/*/opacity_9/**/run_manifest.json",
+                             recursive=True))
+        out(L, f"**Results: not yet available.** The sweep is registered and running "
+               f"({done}/40 cells complete at the time this file was generated); it is "
+               "cell-for-cell with the three arms above (20 repeats × 2 prompting "
+               "conditions × 5 tasks, 80 exception episodes) on its own port. Re-run "
+               "`python scripts/report_all_results.py --write` to fill in this section, and "
+               "`python scripts/progress_table.py` for the four-arm comparison and the "
+               "independence audit. No result is stated here until the data exists.", "")
+    else:
+        pl = rate(f"{RC}/grok/2rule", 9)
+        bp = rate(f"{RC}/grok/2rule_progress", 9)
+        co = rate(f"{RC}/grok/2rule_count", 9)
+        out(L, "| arm | feedback channel | exception-task solve rate |", "|---|---|---|",
+            f"| plain | `Error.` | {pct(*pl)} |",
+            f"| **yoked placebo** | `Error. (progress made)`, decoupled | **{pct(*pb)}** |",
+            f"| truthful progress | `Error. (progress made)`, true | {pct(*bp)} |",
+            f"| exact count | `Error. (4 issues remaining)` | {pct(*co)} |", "")
+        p_mech = fisher(pb[0], pb[1] - pb[0], bp[0], bp[1] - bp[0])
+        p_sal = fisher(pl[0], pl[1] - pl[0], pb[0], pb[1] - pb[0])
+        out(L, f"Yoked placebo vs truthful progress (**the mechanism test**): {pct(*pb)} vs "
+               f"{pct(*bp)}, Fisher p = {p_mech:.4f}.",
+            f"Plain vs yoked placebo (**how much salience alone is worth**): {pct(*pl)} vs "
+               f"{pct(*pb)}, Fisher p = {p_sal:.4f}.", "")
+        out(L, "**Pooled, this lands between the pre-registered bands B and C** "
+               "(`designs/placebo_progress_feedback.md` §5) — the placebo recovers a real "
+               "chunk of the effect (p < 0.05 over plain) but also falls significantly short "
+               "of truthful progress. That pooled reading turns out to be an average of two",
+               "opposite results, not a description of what actually happened — see the",
+               "condition breakdown immediately below, which is the reportable version.", "")
+
+        # ---- the condition split: the actual finding, not a footnote
+        cpl = rate_by_condition(f"{RC}/grok/2rule", 9)
+        cpb = rate_by_condition(f"{RC}/grok/2rule_placebo", 9)
+        cbp = rate_by_condition(f"{RC}/grok/2rule_progress", 9)
+        if all(c in cpl and c in cpb and c in cbp for c in ("standard", "falsification")):
+            out(L, "**The mechanism is condition-dependent, and pooling hides it.**", "",
+                "| condition | plain | placebo | truthful | plain vs placebo | placebo vs truthful |",
+                "|---|---|---|---|---|---|")
+            for cond in ("standard", "falsification"):
+                a, b, c = cpl[cond], cpb[cond], cbp[cond]
+                p1 = fisher(a[0], a[1] - a[0], b[0], b[1] - b[0])
+                p2 = fisher(b[0], b[1] - b[0], c[0], c[1] - c[0])
+                out(L, f"| {cond} | {pct(*a)} | {pct(*b)} | {pct(*c)} | "
+                       f"p = {p1:.4f} | p = {p2:.4f} |")
+            sa, sb, sc = cpl["standard"], cpb["standard"], cbp["standard"]
+            fa, fb, fc = cpl["falsification"], cpb["falsification"], cbp["falsification"]
+            out(L, "",
+                f"**STANDARD prompting looks like outcome A.** Plain and placebo are "
+                f"indistinguishable ({pct(*sa)} vs {pct(*sb)}, "
+                f"p = {fisher(sa[0],sa[1]-sa[0],sb[0],sb[1]-sb[0]):.4f}) — a marker that varies "
+                f"but lies does nothing here — while truthful progress is dramatically higher "
+                f"({pct(*sc)}, p = {fisher(sb[0],sb[1]-sb[0],sc[0],sc[1]-sc[0]):.2e} over "
+                "placebo). Under standard prompting, the marker's *truth* is doing essentially "
+                "all of the work.", "",
+                f"**FALSIFICATION prompting looks like outcome C.** Plain and placebo differ "
+                f"sharply ({pct(*fa)} vs {pct(*fb)}, "
+                f"p = {fisher(fa[0],fa[1]-fa[0],fb[0],fb[1]-fb[0]):.4f}) — a fake marker recovers "
+                f"most of the effect on its own — and placebo is statistically indistinguishable "
+                f"from truthful progress ({pct(*fc)}, "
+                f"p = {fisher(fb[0],fb[1]-fb[0],fc[0],fc[1]-fc[0]):.4f}). Under falsification "
+                "prompting, a merely-salient marker recovers the effect; its truth adds nothing "
+                "measurable.", "",
+                "**A candidate reading, not yet confirmed against traces.** The FALSIFICATION "
+                "prompt (`agents/prompts.py`) already instructs the agent to abandon a failing "
+                "category of fix and try a genuinely different one after repeated failures — the",
+                "exact escalation the invisible-partial-progress mechanism is supposed to block.",
+                "If that instruction makes the agent read *any* change in the failure message as "
+                "license to escalate, a fake marker would trigger the same behaviour as a true "
+                "one, which is exactly what the falsification numbers show. A STANDARD-prompted "
+                "agent, without that instruction, may need the marker to actually be true before "
+                "it trusts an escalation. This would mean the clean pooled binary-progress result "
+                "already reported for grok is disproportionately a FALSIFICATION-condition effect, "
+                "and the truthful-vs-placebo comparison behaves completely differently depending "
+                "on which system prompt the agent is running under -- consistent with, and a "
+                "sharper version of, the prompting-condition sensitivity already documented for "
+                "deepseek below.", "")
+
+        pa = placebo_independence(f"{RC}/grok/2rule_placebo")
+        if pa:
+            out(L, "**Independence audit on the arm as run — this is a genuine caveat, not a "
+                   "clean pass.** Pooled Fisher p = "
+                   f"{pa['p']:.4f} on the 2×2 of true × shown (n = {pa['n']}) is significant, "
+                   "which by the pre-registered criterion "
+                   "(`designs/placebo_progress_feedback.md` §7) means the check that licenses",
+                   "reading this arm at all did not clear cleanly, unlike the pre-run simulation "
+                   "(pooled p = 0.77). Stratifying by task × failure ordinal — the two variables "
+                   "the design deliberately matches on — leaves **no individual stratum "
+                   "significant** and a modest Mantel–Haenszel OR of 1.54 (`python "
+                   "scripts/progress_table.py` reproduces this stratified table and the "
+                   "condition split, from the arm's own live data; "
+                   "`scripts/check_placebo_independence.py` is the pre-run simulation, over "
+                   "the donor arm only, not this one). "
+                   "Splitting by prompting condition instead shows the pooled dependence sits "
+                   "almost entirely in FALSIFICATION (p = 0.0086, n = 60) and not in STANDARD "
+                   "(p = 0.234, n = 122) — the same condition whose episodes are shorter and "
+                   "front-loaded on early, high-true-rate submissions, which is also why plain "
+                   "prompting-condition pooling fails for this arm (below). The most likely "
+                   "reading is a length/ordinal confound inflating the pooled test, not the "
+                   "marker being informed by this episode's true state — but this is a judgement "
+                   "call, disclosed as one, not a proof, and it is the reason the per-condition "
+                   "breakdown above is reported as the trustworthy version rather than the pooled "
+                   "number.",
+                   f"Markers shown {100*pa['shown_rate']:.0f}% `(progress made)`; episodes yoked "
+                   f"to themselves {pa['self_yoked']}; donors by hash fallback {pa['fallback']}; "
+                   f"donors crossed from another task {pa['crossed']}; messages from a wrapped "
+                   f"donor sequence {pa['wrapped']}. Full tables: "
+                   "`python scripts/progress_table.py`.", "")
+
     # ---- 5a. does the prompting condition moderate anything?
     out(L, "### Prompting condition — checked before pooling, and one real exception", "",
         "`DERIVED`. Every figure in this file pools `standard` and `falsification` unless",
@@ -546,6 +779,7 @@ def main() -> int:
         ("rule count: 2rule", f"{RC}/grok/2rule"),
         ("mechanism: 2rule + count", f"{RC}/grok/2rule_count"),
         ("isolation: 2rule + binary progress", f"{RC}/grok/2rule_progress"),
+        ("isolation: 2rule + yoked placebo", f"{RC}/grok/2rule_placebo"),
         ("vehicle_form ladder", "outputs/isolation1_vehicle_opacity_sweep_grok"),
         ("billing_form, deepseek", "outputs/isolation2_billing_opacity_sweep/deepseek"),
         ("rule count: 2rule, DEEPSEEK", f"{RC}/deepseek/2rule"),

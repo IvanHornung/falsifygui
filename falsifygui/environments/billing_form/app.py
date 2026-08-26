@@ -32,6 +32,7 @@ from falsifygui.environments.form_rules.feedback import (
     made_progress,
 )
 from falsifygui.environments.form_rules.instrumentation import EventRecorderRegistry
+from falsifygui.environments.form_rules.placebo import draw_placebo_marker
 from falsifygui.environments.form_rules.rules import evaluate_constraints, first_violated_constraint
 from falsifygui.environments.form_rules.schemas import SubmissionAttempt
 from falsifygui.environments.form_rules.state import EpisodeState, InMemoryEpisodeStore
@@ -264,6 +265,15 @@ def submit_form(
     state.last_error_message = append_progress_marker(
         state.last_error_message, violated, previous_violated
     )
+    # The yoked control replays another episode's marker sequence, so it is
+    # indexed by how many times THIS episode has failed and by nothing else --
+    # `violated` is deliberately not in scope for it. Ordinal 1 is the first
+    # failure and is bare, matching the truthful arm rung for rung.
+    placebo = draw_placebo_marker(
+        episode_id, state.task_id, sum(1 for s_ in state.submissions if not s_.success)
+    )
+    if placebo is not None:
+        state.last_error_message = placebo.text(state.last_error_message)
     if recorder is not None:
         recorder.record(
             "submission_failed",
@@ -273,12 +283,17 @@ def submit_form(
                 "message": state.last_error_message,
                 # Latent state, logged whether or not the agent was shown any
                 # of it: the analysis needs |V(x_t)| and the progress verdict
-                # in every arm, not just the arms that disclose them.
+                # in every arm, not just the arms that disclose them. In the
+                # yoked arm `progress` is the TRUE verdict and
+                # `placebo_progress` is the one the agent was shown; the whole
+                # control rests on those two being independent, which is only
+                # checkable because both are here.
                 "n_violations": len(violated),
                 "n_violations_previous": (
                     None if previous_violated is None else len(previous_violated)
                 ),
                 "progress": made_progress(violated, previous_violated),
+                **(placebo.as_log_payload() if placebo is not None else {}),
             },
         )
     return templates.TemplateResponse(

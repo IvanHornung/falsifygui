@@ -8,6 +8,21 @@
 # Full 5-task curriculum per run (see configs/vehicle_form_tasks.yaml), not
 # just the two exception tasks, so success_rate.normal_tasks is populated.
 #
+# WHICH RUNGS TO RUN ON A FRESH MODEL OR ENVIRONMENT: "0 3 9", not the full
+# ladder. The ladder is a threshold, not a dose (PAPER.md 4.1/3.2): on the one
+# model that ran all four fact rungs, recovery was 20/20 / 20/20 / 20/20 /
+# 19/20 at levels 0/1/2/3, and levels 4-9 are a zero-fact floor by
+# construction. Levels 1, 2, 5, 6, 7 and 8 buy nothing that 0, 3 and 9 do not
+# already give, so running them is ~half a sweep spent resolving an axis the
+# instrument does not resolve. Keep opacity 0: every other family in this
+# project is anchored at 0/9, and dropping it would cost comparability for a
+# saving that op1/op2 already provide. Keep opacity 3 despite the null against
+# op0 -- it is the *minimal* fact rung, so a ceiling there bounds the whole
+# fact tier, which a ceiling at op0 does not. NB: op3 is also where the
+# harness nudge fires most in the fact tier (20-40% of episodes in the two
+# sweeps below); see designs/harness_nudge_ablation.md before treating its
+# ceiling as clean.
+#
 # OPACITY_LEVELS below is currently "4 5" -- an incremental append to the
 # already-completed 0/3/6/9 sweep (200 episodes), to localize exactly where
 # the opacity-6 collapse starts. Idempotent skip (below) means listing all
@@ -72,13 +87,17 @@ case "${ISOLATION1_MODEL:-deepseek}" in
     DEFAULT_MODEL_NAME="grok-4.3"
     DEFAULT_AZURE_BASE_URL="https://ivanhor2003-6937-resource.services.ai.azure.com/openai/v1"
     DEFAULT_OUT_ROOT="outputs/isolation1_vehicle_opacity_sweep_grok"
-    # Fresh model: mirror the full ladder used for the deepseek dataset.
+    # Historical: this model ran the full 0-9 ladder, which is what produced
+    # the within-fact-tier null that says the extra rungs were not needed.
+    # A fresh model should use "0 3 9" (see the header) -- this list is left
+    # as-is only because every cell in it already exists and is skipped.
     DEFAULT_OPACITY_LEVELS="0 3 4 5 6 9"
     ;;
   gpt5mini)
     DEFAULT_MODEL_NAME="gpt-5.4-mini-1"
     DEFAULT_AZURE_BASE_URL="https://ivanhor2003-6937-resource.services.ai.azure.com/openai/v1"
     DEFAULT_OUT_ROOT="outputs/isolation1_vehicle_opacity_sweep_gpt5mini"
+    # "0 3 9" is the recommended set for any further model added here.
     DEFAULT_OPACITY_LEVELS="0 9"
     ;;
   *)

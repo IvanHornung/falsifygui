@@ -34,6 +34,11 @@ class TrajectoryStep(BaseModel):
     # `_attach_violated_constraints`); [] = a confirmed submission with zero
     # violations. Conflating the two would misread "no data" as "resolved".
     violated_constraints: list[str] | None = None
+    # Harness nudges injected into the context before this step's decision
+    # (see llm_agent.py NUDGE_*). Empty both when nothing fired and when
+    # nudges are disabled entirely -- the per-run switch is recorded in
+    # run_manifest.json's `harness_arm`, which is what distinguishes them.
+    harness_nudges: list[str] = Field(default_factory=list)
 
 
 class HypothesisLogEntry(BaseModel):

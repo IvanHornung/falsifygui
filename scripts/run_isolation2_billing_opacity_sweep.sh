@@ -72,6 +72,11 @@ esac
 export OPENAI_BASE_URL="$AZURE_BASE_URL"
 OUT_ROOT="outputs/isolation2_billing_opacity_sweep/${ISOLATION2_MODEL:-deepseek}"
 LOG="$OUT_ROOT/sweep.log"
+# "0 9" is the reference pair; "0 3 9" is the recommended set if a rung inside
+# the fact tier is wanted. Do NOT add 1, 2, 4, 5, 6, 7 or 8: the ladder is a
+# threshold, not a dose (PAPER.md 3.2/4.1), and those rungs resolve an axis
+# the instrument does not resolve. See the header of
+# scripts/run_isolation1_vehicle_opacity_sweep.sh for the full rationale.
 OPACITY_LEVELS="${ISOLATION2_OPACITY_LEVELS:-0 9}"
 BASE_URL="http://127.0.0.1:${APP_PORT}"
 REPLICATES="0:0.0 1:0.7 2:0.7 3:0.7 4:0.7"

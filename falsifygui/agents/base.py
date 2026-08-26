@@ -92,6 +92,13 @@ class AgentDecision(BaseModel):
     is_counterexample_test: bool = False
     rationale_summary: str = ""
     gave_up: bool = False
+    # Which harness nudges (llm_agent.py NUDGE_*) were appended to the user
+    # turn that produced this decision. Harness-owned: unconditionally
+    # overwritten after parsing, so a model cannot forge it by emitting the
+    # field in its JSON. Logged so an analysis can condition on "was this
+    # step nudged" directly, instead of replaying the firing rule over the
+    # action sequence after the fact.
+    harness_nudges: list[str] = Field(default_factory=list)
 
 
 class AgentEpisodeReport(BaseModel):
