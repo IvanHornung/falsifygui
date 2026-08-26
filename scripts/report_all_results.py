@@ -718,7 +718,10 @@ def main() -> int:
                 f"p = {fisher(fb[0],fb[1]-fb[0],fc[0],fc[1]-fc[0]):.4f}). Under falsification "
                 "prompting, a merely-salient marker recovers the effect; its truth adds nothing "
                 "measurable.", "",
-                "**A candidate reading, not yet confirmed against traces.** The FALSIFICATION "
+                "**A candidate reading — now CHECKED against the traces, and largely "
+                "WRONG.** See \"Trace analysis of the placebo interaction\" below for what "
+                "the traces say; the paragraph is kept because the correction is only "
+                "legible against it. The FALSIFICATION "
                 "prompt (`agents/prompts.py`) already instructs the agent to abandon a failing "
                 "category of fix and try a genuinely different one after repeated failures — the",
                 "exact escalation the invisible-partial-progress mechanism is supposed to block.",
@@ -731,7 +734,13 @@ def main() -> int:
                 "and the truthful-vs-placebo comparison behaves completely differently depending "
                 "on which system prompt the agent is running under -- consistent with, and a "
                 "sharper version of, the prompting-condition sensitivity already documented for "
-                "deepseek below.", "")
+                "deepseek below.", "",
+                "What the traces actually show: falsification agents are **not** indifferent to "
+                "the marker's truth — a false `(no progress)` after a correct repair flips them "
+                "into reverting just as it flips standard agents. The placebo works for them "
+                "because they reach the one decisive failure in ~2.3 submissions, before a "
+                "decoupled marker has had a chance to contradict them, and at that failure it "
+                "happens to be right ~89% of the time. Details, statistics and traces below.", "")
 
         pa = placebo_independence(f"{RC}/grok/2rule_placebo")
         if pa:
@@ -763,6 +772,21 @@ def main() -> int:
                    f"donors crossed from another task {pa['crossed']}; messages from a wrapped "
                    f"donor sequence {pa['wrapped']}. Full tables: "
                    "`python scripts/progress_table.py`.", "")
+
+    # ---- 5a-quater. trace analysis of the placebo interaction.
+    # Generated rather than hand-written: this file is fully overwritten by
+    # --write, so prose pasted in by hand would be destroyed on the next
+    # regeneration. scripts/placebo_trace_analysis.py owns the computation and
+    # emits the section from the same code that prints its own tables.
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from placebo_trace_analysis import markdown_section as _placebo_traces
+    except ImportError:  # pragma: no cover - defensive
+        _placebo_traces = None
+    if _placebo_traces is not None and glob.glob(
+        f"{RC}/grok/2rule_placebo/*/opacity_9/**/events.jsonl", recursive=True
+    ):
+        out(L, *_placebo_traces())
 
     # ---- 5a. does the prompting condition moderate anything?
     out(L, "### Prompting condition — checked before pooling, and one real exception", "",

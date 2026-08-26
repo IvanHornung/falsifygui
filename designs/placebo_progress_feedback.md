@@ -308,7 +308,25 @@ behavioural response as a true one — while a STANDARD-prompted agent, with no
 such instruction, may need the marker to actually be true before it trusts an
 escalation enough to act on it.
 
-If that holds up under trace inspection, the honest restatement of the
+**This was checked against the traces (existing logs only, no new episodes;
+`scripts/placebo_trace_analysis.py`, results in `RESULTS.md` under "Trace
+analysis of the placebo interaction"). The explanation above did NOT hold.**
+Falsification agents are not indifferent to the marker's truth: a false
+`(no progress)` shown right after a genuinely correct repair flips them into
+reverting (3/3) exactly as it flips standard agents (3 of 4), and their own
+recorded reasoning cites the marker's content as the reason. The salience
+account gets no support either -- a changed message does not raise escalation
+in either condition. What the traces support instead is an **exposure**
+account: the episode is decided at a single failure (the first after the
+shipping group is cleared, where ESCALATE -> solved and REVERT -> unsolved with
+no exceptions in any arm), the yoked marker is *right* at that failure ~89% of
+the time, and falsification agents reach it in ~2.3 submissions versus ~3.3 for
+standard agents -- so the placebo is accidentally truthful for the first group
+and has room to lie to the second. Under standard prompting the false-positive
+cell (told `(progress made)` after a useless edit) drives a self-sustaining
+resubmit loop that the truthful marker terminates.
+
+With that correction, the honest restatement of the
 binary-progress finding is: **the clean pooled grok result reported for the
 truthful arm is disproportionately a FALSIFICATION-condition effect**, and the
 claim that the marker's *truth* is what does the work is condition-dependent

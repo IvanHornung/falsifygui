@@ -245,6 +245,25 @@ specific reason.
    Nothing here is a contribution — it is data hygiene, disclosed in
    PAPER.md §3.3/§5.7 regardless of outcome.
 
+0. **DONE — the yoked placebo control, and the trace analysis of it.**
+   Both items 1 and 2 below are now complete; they are left in place because
+   the predictions they record are what the outcome has to be read against.
+   The placebo ran (`outputs/rulecount_billing/grok/2rule_placebo`) and did
+   **not** produce the desired four-arm pattern: it split by prompting
+   condition (standard 25/40, falsification 35/40 against plain 25/40 and
+   21/40). The trace analysis is done —
+   `python scripts/placebo_trace_analysis.py`, written up in RESULTS.md under
+   "Trace analysis of the placebo interaction". Headline for whoever picks
+   this up: the whole interaction reduces to **one decision** (the first
+   failure after the shipping group is cleared; ESCALATE -> solved and
+   REVERT -> unsolved with no exceptions in any arm), the salience
+   explanation gets **no** support, and both prompting conditions read the
+   marker as information. What differs is exposure — falsification agents
+   reach the decisive failure in ~2.3 submissions versus ~3.3, so the
+   decoupled marker is accidentally truthful for them and has room to lie to
+   the standard agents. PAPER.md §5.7 still says trace analysis is queued;
+   that is stale and is the next thing to fix in the paper.
+
 1. **The yoked placebo control.** A marker that varies
    token-for-token like the truthful binary signal but is independent of
    actual progress (e.g. alternates or is randomized rather than computed
@@ -264,7 +283,11 @@ specific reason.
    grok/{2rule_count,2rule_progress}` traces, not something to write in the
    paper as established. Do the trace read before the placebo run if there
    is time for only one — it is cheaper and may sharpen what the placebo
-   run needs to control for.
+   run needs to control for. **Done** — see item 0. Note the answer went the
+   other way from the candidate: the count arm is not noisier at the first
+   failure, it is *weaker at the decision point* (standard 27/33, falsification
+   28/39, neither significantly above plain), while binary progress is 31/34
+   and 33/36.
 3. **Repair-depth scaling, reframed.** The existing 2-rule result already
    falsifies "more fields = harder" (§2, field-count series): three
    shipping fields batch for free, a second SEMANTIC GROUP costs, because it

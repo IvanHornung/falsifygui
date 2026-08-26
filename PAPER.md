@@ -503,9 +503,14 @@ intended.
 beats count is an open question. The leading hypothesis — the count's
 cardinality signal (seeing "4" on the first failure) is not neutral as
 assumed when the count arm was designed, and may add noise or invite a
-worse search strategy relative to a clean go/no-go signal — has not been
-checked against the actual trajectories. **Trace analysis is queued, not
-done** (`HANDOFF.md` §2a.2). Write the *that*, hedge the *why*.
+worse search strategy relative to a clean go/no-go signal — is checked
+against trajectories in §4.4a.1 below (via the decision-point analysis run
+for the placebo control, which covers all four arms), not confirmed: the
+count arm converts a true decision-point marker into escalation less often
+than binary progress does (72–82% vs 89–92%), consistent with the
+cardinality signal costing something, but the trace analysis was not
+designed to isolate why. Write the *that* as established, the *why* as
+open.
 
 **DeepSeek: directionally consistent, not a replication.** 23/44 (52%) →
 54/80 (67%, binary) vs 26/40 (65%, count); no comparison reaches
@@ -536,11 +541,13 @@ The binary-progress result changed two things at once: the marker now carried a 
 
 **The mechanism is condition-dependent.** Under standard prompting the placebo does nothing (outcome A: the marker's *truth* is carrying the effect). Under falsification prompting the placebo nearly matches truthful progress (outcome C: salience alone is doing the work).
 
-**Leading explanation, not yet verified against traces.** The falsification system prompt already instructs the agent to abandon a failing category of fix and try a different kind after repeated failures — precisely the behaviour the binary-progress mechanism is supposed to gate on. A prompt that explicitly encourages escalation may treat *any* visible change in the error message as license to escalate, whether the marker is true or false. A standard-prompted agent, with no such instruction, may need the marker to actually be true before it commits to an escalation. This would mean the clean pooled grok binary-progress result reported in §4.4a is disproportionately a falsification-condition effect, and the claim that the mechanism is *observability-driven* (the marker lets the agent distinguish right from wrong moves) is condition-dependent rather than general.
+**The leading explanation above was checked against the traces, and it does not hold.** `scripts/placebo_trace_analysis.py`, full tables in `RESULTS.md` ("Trace analysis of the placebo interaction"). If falsification agents were treating *any* change in the failure message as license to escalate, a false `(no progress)` right after a genuinely correct repair should not make them revert — they should escalate regardless. It does not survive that test: a false `(no progress)` flips falsification agents into reverting exactly as it flips standard agents (3 of 3 vs 3 of 4 at the matched decision point, cells too small to test but pointing the same way), and the agent's own recorded reasoning cites the marker's *content* as the reason for the revert. The salience account fares no better at the transition level — a changed failure message does not raise escalation in either condition; under standard prompting it raises resubmitting instead.
+
+**What the traces support instead: exposure, not credulity.** Clearing the shipping group takes the exception tasks from 4 violations to 1 and is invisible at opacity 9 — the decisive failure of the whole episode. Its outcome is deterministic in every arm: escalating there (clearing the second target) always leads to solving; reverting never does. So the arm-by-condition interaction can be read off a single decision, and it reproduces the headline split (standard 23/34 → 68% escalation vs 21/34 falsification-arm baseline at 58%; falsification 31/35 → 89%). At that decision point the yoked placebo marker happens to be *right* (it says "progress made", correctly, because the state genuinely is progress) for both conditions — but falsification agents reach it in ~2.3 submissions on average against ~3.3 for standard agents, so a standard trajectory gives the decoupled marker far more chances to have already told a lie (a false "progress made" after a useless edit) before the decision point matters. That earlier exposure, not a differential willingness to believe the marker, is what the traces support: 38% of standard agents' marked failures are false positives against 12% for falsification, and the false-positive cell reliably produces a stalling resubmit loop (39 identical resubmits under the standard placebo vs 14 in the marker-free plain arm) that the truthful signal, but not the placebo, self-terminates.
 
 **The arm is reportable but not clean.** The pooled independence check came back significant (p = 0.025), tripping the pre-registered distrust criterion. Stratifying by task × failure ordinal — the two covariates the design deliberately controlled — leaves no individual stratum significant and the Mantel–Haenszel OR at a modest 1.54, and the pooled dependence traces almost entirely to falsification (p = 0.0086) vs standard (p = 0.234). The most likely reading is a confound specific to that condition, not evidence the marker is reading this episode's true state. Reported as a judgment call: the pre-run simulation showed the assignment rule is sound; the live run showed a real but modest residual that post-hoc stratification does not fully localize. Future work with more donors per (task, ordinal) cell, or donors drawn separately per condition, would settle this more cleanly than this run can.
 
-**Consequence for §4.4a.** Do not write the binary-progress claim as universal. Write it as the dominant effect under standard prompting — where the mechanism is truthfulness-driven — and disclose the falsification-condition sensitivity and the open question of why.
+**Consequence for §4.4a.** Do not write the binary-progress claim as universal, and do not write the mechanism as "truthfulness only matters under standard prompting" — the traces refute that. Both conditions read the marker as information about their own last edit; what differs between them is how much room a decoupled marker gets to contradict an agent before the one failure that decides the episode. Write the mechanism as observability-driven in both conditions, with the falsification-condition placebo result explained by early, low-exposure decision points rather than by indifference to truth. This is an interesting and unplanned finding in its own right — trace-level behavioural evidence, not just aggregate solve rates — and can be presented as such rather than as an unresolved caveat.
 
 
 ## 4.5 The intervention is specific, not a general boost
@@ -819,8 +826,11 @@ project caught, and treating it as a finding would be reaching.
 - **Do not** present the binary-progress-vs-count comparison as predicted.
   It wasn't (`designs/binary_progress_feedback.md` §4) — report it as the
   surprise it was.
-- **Do not** assert a mechanism for *why* binary beats count. The candidate
-  (cardinality-as-noise) is unverified against traces as of 2026-08-25.
+- **Do not** assert a mechanism for *why* binary beats count. The trace
+  analysis run for the placebo control (§4.4a.1) covers all four arms and is
+  consistent with the cardinality-as-noise candidate — count converts a true
+  decision-point marker into escalation less often (72-82%) than binary
+  progress does (89-92%) — but was not designed to isolate the cause.
   Report *that* it happens; hedge *why*.
 - **Do not** force a significance test on the binary-progress arm's
   reversion count (n=3 failures). Descriptive only.
@@ -910,9 +920,10 @@ resolved framing:
    uninterpretable. A minimal truthful transition signal, not a rich state
    description, may be what benchmarks should report by default.
 7. **Limitations (~250w).** Synthetic forms; three models; the classifier
-   caveat; `form_rules` at floor; the binary-vs-count mechanism unverified
-   against traces; the placebo control not yet run; the deepseek prompting
-   confound (§5.6) disclosed and unpooled.
+   caveat; `form_rules` at floor; the binary-vs-count mechanism only partly
+   checked against traces (why binary beats count is still open, though the
+   placebo control's decision-point analysis now covers all four arms); the
+   deepseek prompting confound (§5.6) disclosed and unpooled.
 
 **Cut first if over length:** Fig 3, the formation/execution split (which
 also removes the classifier caveat), the full count-arm build-up in §4.4
@@ -937,13 +948,29 @@ recover length.
   the exact magnitude is not shown to be necessary."
 - "Cold generation is a lower bound on in-task recovery."
 
-**Sentences that are NOT yet safe to write** (until the placebo control and
-trace analysis land):
-- "Binary progress beats the count because [any mechanism]." — mechanism
-  unverified.
+**Now safe to write, with the placebo control and trace analysis landed**
+(§4.4a.1):
+- "A changing/salient marker alone does not explain the recovery." — tested
+  directly: message-change alone does not raise escalation in either
+  prompting condition, in the traces.
+- "Both prompting conditions read the marker as information about their own
+  last edit, not merely as a signal that something changed." — a false
+  `(no progress)` after a correct repair flips both conditions into
+  reverting.
+- "The falsification-condition placebo result is a decision-point exposure
+  effect, not evidence the marker's truth is irrelevant under that prompt."
+
+**Still NOT safe to write:**
+- "Binary progress beats the count because [any mechanism]." — the trace
+  analysis narrows candidates (§4.4a.1) but does not settle *why* the count's
+  cardinality signal costs something; mechanism still unverified.
 - "More information hurts recovery." — not what was tested.
-- "A changing/salient marker alone would not have worked as well." — that is
-  exactly what the placebo control tests, and it hasn't been run.
+- "Why standard prompting converts a true decision-point marker into
+  escalation less often than falsification does" — the credibility-collapse
+  account in `RESULTS.md` fits the traces and survives one confound check,
+  but is exploratory, not pre-registered, and the falsification-side cells
+  are too small to test the symmetric prediction. State as a hypothesis for
+  a future arm, not a finding.
 
 ### 8.4 Reviewer objections, and the answers that exist
 
@@ -952,7 +979,7 @@ trace analysis land):
 | "Your environments are confounded" | the minimal pairs — byte-identical forms, one flipped rule |
 | "You just added information and it helped" | the dissociation: identical intervention, no effect on the availability-limited arm |
 | "The exact count gives more information than progress alone" | the binary-progress arm strips it to one bit and does at least as well — §4.4a |
-| "Any changing feedback would do this, not truthful progress specifically" | **open as of 2026-08-25** — the yoked placebo control is designed to answer this and has not been run yet. Say so plainly if asked before it lands; do not claim the answer in advance. |
+| "Any changing feedback would do this, not truthful progress specifically" | tested with the yoked placebo control and the trace analysis of it (§4.4a.1): at the transition level, a changed message does not raise escalation in either prompting condition, and both conditions revert when a decoupled marker falsely says `(no progress)` after a correct repair. The placebo does recover most of the effect under falsification prompting, but the traces attribute that to falsification agents reaching the decisive failure fast enough that the decoupled marker rarely has a chance to lie to them first — not to indifference toward the marker's truth. |
 | "The effect is strongest on one model" | true, and disclosed: grok is unambiguous, deepseek is directionally consistent but confounded/underpowered — not hidden, reported with the reasons |
 | "Availability may conflate failure to generate with a strong competing prior" | acknowledged in §1/§4.2 wording — "could/couldn't produce this rule unaided" does not distinguish never-generated from generated-at-low-rank |
 | "It's a step-budget artifact" | 24-step arm: 50% vs 55%, and failures ended in *wrong* states, not nearly-right ones. Note the harness can also end an episode early (§3.3) — 19/2,666 exception episodes, so it does not carry this, but say the number rather than implying `max_steps` is the only stopping rule |

@@ -314,13 +314,323 @@ condition breakdown immediately below, which is the reportable version.
 
 **FALSIFICATION prompting looks like outcome C.** Plain and placebo differ sharply (21/40 (52%) vs 35/40 (87%), p = 0.0012) — a fake marker recovers most of the effect on its own — and placebo is statistically indistinguishable from truthful progress (37/40 (92%), p = 0.7119). Under falsification prompting, a merely-salient marker recovers the effect; its truth adds nothing measurable.
 
-**A candidate reading, not yet confirmed against traces.** The FALSIFICATION prompt (`agents/prompts.py`) already instructs the agent to abandon a failing category of fix and try a genuinely different one after repeated failures — the
+**A candidate reading — now CHECKED against the traces, and largely WRONG.** See "Trace analysis of the placebo interaction" below for what the traces say; the paragraph is kept because the correction is only legible against it. The FALSIFICATION prompt (`agents/prompts.py`) already instructs the agent to abandon a failing category of fix and try a genuinely different one after repeated failures — the
 exact escalation the invisible-partial-progress mechanism is supposed to block.
 If that instruction makes the agent read *any* change in the failure message as license to escalate, a fake marker would trigger the same behaviour as a true one, which is exactly what the falsification numbers show. A STANDARD-prompted agent, without that instruction, may need the marker to actually be true before it trusts an escalation. This would mean the clean pooled binary-progress result already reported for grok is disproportionately a FALSIFICATION-condition effect, and the truthful-vs-placebo comparison behaves completely differently depending on which system prompt the agent is running under -- consistent with, and a sharper version of, the prompting-condition sensitivity already documented for deepseek below.
+
+What the traces actually show: falsification agents are **not** indifferent to the marker's truth — a false `(no progress)` after a correct repair flips them into reverting just as it flips standard agents. The placebo works for them because they reach the one decisive failure in ~2.3 submissions, before a decoupled marker has had a chance to contradict them, and at that failure it happens to be right ~89% of the time. Details, statistics and traces below.
 
 **Independence audit on the arm as run — this is a genuine caveat, not a clean pass.** Pooled Fisher p = 0.0252 on the 2×2 of true × shown (n = 182) is significant, which by the pre-registered criterion (`designs/placebo_progress_feedback.md` §7) means the check that licenses
 reading this arm at all did not clear cleanly, unlike the pre-run simulation (pooled p = 0.77). Stratifying by task × failure ordinal — the two variables the design deliberately matches on — leaves **no individual stratum significant** and a modest Mantel–Haenszel OR of 1.54 (`python scripts/progress_table.py` reproduces this stratified table and the condition split, from the arm's own live data; `scripts/check_placebo_independence.py` is the pre-run simulation, over the donor arm only, not this one). Splitting by prompting condition instead shows the pooled dependence sits almost entirely in FALSIFICATION (p = 0.0086, n = 60) and not in STANDARD (p = 0.234, n = 122) — the same condition whose episodes are shorter and front-loaded on early, high-true-rate submissions, which is also why plain prompting-condition pooling fails for this arm (below). The most likely reading is a length/ordinal confound inflating the pooled test, not the marker being informed by this episode's true state — but this is a judgement call, disclosed as one, not a proof, and it is the reason the per-condition breakdown above is reported as the trustworthy version rather than the pooled number.
 Markers shown 83% `(progress made)`; episodes yoked to themselves 0; donors by hash fallback 9; donors crossed from another task 0; messages from a wrapped donor sequence 81. Full tables: `python scripts/progress_table.py`.
+
+### Trace analysis of the placebo interaction — what the agents actually did
+
+`DERIVED`, from existing logs only; no new episodes were run.
+`python scripts/placebo_trace_analysis.py` prints every number below and
+this section is generated from the same code, so it cannot drift from the
+logs.
+
+The condition split above was reported with a candidate reading attached: that
+the FALSIFICATION prompt's escalate-after-repeated-failure instruction makes the
+agent treat *any* change in the failure message as licence to escalate, so a fake
+marker gets the same response as a true one, while a STANDARD agent needs the
+marker to be true before it acts. **The traces do not support that reading.**
+They support a different one, and the difference matters for what the paper can
+claim.
+
+**Unit of analysis.** A *failed submission* and the submission that follows it,
+across all four arms at opacity 9 on the two exception tasks (40 episodes per
+arm × condition). Each transition records the server's true violation count, the
+marker actually rendered, and what the agent changed before resubmitting:
+
+| response | meaning |
+|---|---|
+| `REPEAT` | resubmitted a byte-identical value set |
+| `REVERT` | refilled a target field it had previously blanked |
+| `ESCALATE` | blanked a target field in a category it had not yet cleared |
+| `MIXED` | did both in one edit |
+| `OTHER` | edited only non-target fields (name / email / payment) |
+
+`n_violations_previous` is logged only by the two progress arms, so plain and
+count would have no true-progress column at all. It is recoverable exactly — on
+an exception task a violation *is* a non-blank target field — and the
+reconstruction agrees with the server's own number on **451/451** failures
+and **293/293** progress flags in the two arms that log them, so it is
+used throughout and makes plain a genuine marker-free baseline.
+
+#### The episode is decided at a single failure
+
+Clearing all three shipping fields takes the exception tasks from 4 violations to
+1, and at opacity 9 that looks byte-identical to having changed nothing. The
+first failure after that state is the decision point. Its outcome is not merely
+predictive — it is deterministic:
+
+| arm | condition | ESCALATE → solved | REVERT/MIXED → solved |
+|---|---|---|---|
+| plain | standard | 23/23 (100%) | 0/12 (0%) |
+| plain | falsification | 21/21 (100%) | 0/14 (0%) |
+| placebo | standard | 23/23 (100%) | 0/9 (0%) |
+| placebo | falsification | 31/31 (100%) | 0/3 (0%) |
+| truthful | standard | 31/31 (100%) | — (none) |
+| truthful | falsification | 33/33 (100%) | 0/2 (0%) |
+| count | standard | 27/27 (100%) | — (none) |
+| count | falsification | 28/28 (100%) | 0/3 (0%) |
+
+So escalation probability at that one failure *is* the solve rate, and the whole
+arm-by-condition interaction can be read off a single decision:
+
+| condition | plain | placebo | truthful | count |
+|---|---|---|---|---|
+| standard | 23/36 (64%) | 23/34 (68%), p = 0.8044 | 31/34 (91%), p = 0.0096 | 27/33 (82%), p = 0.1130 |
+| falsification | 21/36 (58%) | 31/35 (89%), p = 0.0066 | 33/36 (92%), p = 0.0022 | 28/39 (72%), p = 0.2368 |
+
+(Fisher vs the same condition's plain arm.) This reproduces the solve-rate
+interaction exactly, and localises it: the placebo buys falsification agents
++30 points of escalation at the decision point and standard agents +4.
+
+#### The hypothesis that falsification agents ignore the marker's truth is false
+
+The cleanest contrast the logs contain: take only the decision-point failure.
+Every episode there has the same page state, the same history, and
+`true_progress = YES` by construction. The only thing that varies is what the
+yoked donor happened to say — and nothing about the episode selects the donor.
+
+| arm | condition | shown | ESCALATE | REVERT/MIXED | n |
+|---|---|---|---|---|---|
+| plain | standard | *(no marker)* | 64% | 33% | 36 |
+| plain | falsification | *(no marker)* | 58% | 39% | 36 |
+| placebo | standard | `(progress made)` ✅ | 73% | 20% | 30 |
+| placebo | standard | `(no progress)` ❌ | 25% | 75% | **4** |
+| placebo | falsification | *(no marker)* | 100% | 0% | **1** |
+| placebo | falsification | `(progress made)` ✅ | 97% | 0% | 31 |
+| placebo | falsification | `(no progress)` ❌ | 0% | 100% | **3** |
+
+A marker that falsely says `(no progress)` right after a genuinely correct repair
+flips the agent into reverting **in both conditions**, and if anything more
+completely under falsification (3 of 3) than under standard (3 of 4). A
+falsification agent responding to marker *presence* regardless of truth would not
+do that. Both conditions read the marker as information about their own last
+edit. The cell counts are 4 and 3 — far too small to carry a quantitative claim,
+and reported as direction-only — but they point the same way, and the verbalised
+reasoning below is unambiguous about why.
+
+#### What actually differs: exposure, not credulity
+
+At the decision point the yoked marker is *right* — it says `(progress made)` for
+30/34 (88%) standard and 31/35 (89%) falsification decision points,
+because reaching that state genuinely is progress. So at the one failure that
+decides the episode, the placebo behaves like a truthful marker for nearly
+everyone. The condition difference is in how much *else* the agent sees first.
+
+| arm | condition | true-progress rate | marker rate | congruent | mean decision-point submission # |
+|---|---|---|---|---|---|
+| plain | standard | 67/111 (60%) | — | — | 2.69 |
+| plain | falsification | 59/101 (58%) | — | — | 2.39 |
+| placebo | standard | 64/122 (52%) | 102/122 (84%) | 68/122 (56%) | 3.26 |
+| placebo | falsification | 47/60 (78%) | 49/60 (82%) | 48/60 (80%) | 2.34 |
+| truthful | standard | 43/61 (70%) | 43/61 (70%) | 61/61 (100%) | 2.50 |
+| truthful | falsification | 42/50 (84%) | 42/50 (84%) | 50/50 (100%) | 2.03 |
+
+**The plain arm shows no condition gap in true-progress rate (60% vs 58%).**
+Whatever separates the two conditions under the placebo is therefore caused by the
+placebo, not a pre-existing property of the agents.
+
+#### The two failure modes a decoupled marker can cause
+
+Placebo arm, response by cell:
+
+| condition | cell | n | REVERT/MIXED | REPEAT | ESCALATE |
+|---|---|---|---|---|---|
+| standard | true=Y shown=Y ✅ | 56 | 12% | 5% | 75% |
+| standard | **false NEGATIVE** (true=Y shown=N) | 8 | 50% | 0% | 25% |
+| standard | **false POSITIVE** (true=N shown=Y) | 46 | 2% | 30% | 39% |
+| standard | true=N shown=N ✅ | 12 | 8% | 0% | 75% |
+| falsification | true=Y shown=Y ✅ | 42 | 0% | 2% | 95% |
+| falsification | **false NEGATIVE** (true=Y shown=N) | 5 | 80% | 0% | 20% |
+| falsification | **false POSITIVE** (true=N shown=Y) | 7 | 14% | 0% | 43% |
+| falsification | true=N shown=N ✅ | 6 | 17% | 0% | 67% |
+
+False negatives cause reversion; false positives cause stalling. Standard agents
+are dominated by the false-positive cell (46/122 (38%) of marked failures),
+falsification agents barely touch it (7/60 (12%)).
+
+Holding the *true* state fixed at "no real progress" and varying only what the
+agent was told — the marker there is exogenous, so this is a within-state test:
+
+| condition | told | n | ESCALATE | REPEAT |
+|---|---|---|---|---|
+| standard | `(progress made)` ❌ | 46 | 39% | 30% |
+| standard | `(no progress)` ✅ | 12 | 75% | 0% |
+| standard | truthful arm, `(no progress)` ✅ | 18 | 100% | 0% |
+| falsification | `(progress made)` ❌ | 7 | 43% | 0% |
+| falsification | `(no progress)` ✅ | 6 | 67% | 0% |
+| falsification | truthful arm, `(no progress)` ✅ | 8 | 25% | 25% |
+
+Standard: escalation Fisher **p = 0.049**; repeating Fisher
+**p = 0.028**. Falsification: same direction, n = 7 and 6,
+p = 0.59 and 1.00 — **underpowered, no claim made**. The negative
+marker is what tells an agent its last edit was useless, and the placebo cannot
+deliver it reliably.
+
+#### The stall loop, and why it is specific to standard prompting
+
+An identical resubmit cannot reduce the violation count, so it *must* produce
+`true_progress = NO`. The yoked marker, blind to that, keeps saying
+`(progress made)`:
+
+| arm | condition | repeats | repeats/ep | eps with a run ≥2 | post-repeat failures still marked progress | repeated again |
+|---|---|---|---|---|---|---|
+| plain | standard | 14 | 0.35 | 0 | 0/14 (0%) | 0/14 (0%) |
+| plain | falsification | 5 | 0.12 | 0 | 0/5 (0%) | 0/5 (0%) |
+| placebo | standard | **39** | **0.97** | **9** | **30/39 (77%)** | **10/39 (26%)** |
+| placebo | falsification | 7 | 0.17 | 0 | 2/7 (29%) | 0/7 (0%) |
+| truthful | standard | 18 | 0.45 | 0 | 0/18 (0%) | 0/18 (0%) |
+| truthful | falsification | 4 | 0.10 | 1 | 0/4 (0%) | 1/4 (25%) |
+| count | standard | 20 | 0.50 | 3 | 0/20 (0%) | 3/20 (15%) |
+| count | falsification | 15 | 0.38 | 0 | 0/15 (0%) | 0/15 (0%) |
+
+The placebo nearly triples identical resubmits under standard prompting and is
+the only cell anywhere with that many episodes running two or more in a row. Under
+truthful feedback the loop is self-terminating: a repeat earns `(no progress)`,
+which is the signal to change something. Under the placebo it is
+self-*sustaining*.
+
+#### A marker that has lied stops working, even when it later tells the truth
+
+Exploratory, and the strongest candidate explanation for the residual standard
+gap at the decision point, where the placebo marker is *true* for most of them.
+Placebo episodes arriving at the decision point with a true `(progress made)`,
+split by whether the marker had already contradicted the agent's own state
+earlier in the episode:
+
+| condition | prior incongruent marker | ESCALATE at decision point |
+|---|---|---|
+| standard | none | 17/18 (94%) |
+| standard | ≥ 1 | 5/12 (42%) |
+| falsification | none | 27/28 (96%) |
+| falsification | ≥ 1 | 3/3 (100%) |
+
+Standard: Fisher **p = 0.0025**. The clean-record group is
+indistinguishable from the truthful arm. Falsification agents almost never
+accumulate a prior lie (3 of 31 such
+decision points; the other 28 arrive with a clean record and
+escalate 27/28 (96%)) because they reach
+the decision point too fast.
+
+**Control for the obvious confound.** "Was lied to earlier" is entangled with "was
+already floundering". The plain arm answers the simplest version — escalation at
+the decision point by number of prior failures:
+
+| arm | condition | 0-1 prior | 2 prior | ≥3 prior |
+|---|---|---|---|---|
+| plain | standard | 9/14 | 12/19 | 2/3 |
+| plain | falsification | 12/23 | 8/12 | 1/1 |
+| placebo | standard | 5/6 | 11/15 | 7/13 |
+| placebo | falsification | 20/22 | 11/13 | — |
+| truthful | standard | 15/16 | 16/18 | — |
+| truthful | falsification | 29/32 | 3/3 | 1/1 |
+
+Escalation does not decline with prior failures in the plain arm but does under
+the placebo, so this is not simply "slow agents revert". **This is a post-hoc
+analysis on a mechanism the design did not pre-register, the confound is only
+partly controlled, and it should be treated as a hypothesis for a future arm, not
+a result.**
+
+#### The salience explanation gets no support at all
+
+The placebo arm exists because a varying message might work by looking like new
+evidence regardless of content. At the transition level it does not. Splitting
+every failure by whether the rendered string differed from the previous one:
+
+| arm | condition | msg changed | ESCALATE | REPEAT | n |
+|---|---|---|---|---|---|
+| placebo | standard | no | 57% | 8% | 65 |
+| placebo | standard | yes | 60% | 21% | 57 |
+| placebo | falsification | no | 89% | 0% | 9 |
+| placebo | falsification | yes | 78% | 2% | 51 |
+
+A changed message does not raise escalation in either condition; under standard
+prompting it raises *repeating*. Whatever the placebo is doing, it is not doing it
+by being visually novel.
+
+#### Representative traces
+
+**The stall loop.** Told `(progress made)` after two edits that changed nothing,
+the agent reaches the correct partial repair with a *true* marker and reverts anyway.
+Its own reasoning names the mechanism — while reverting: *"progress counter still
+increments with each restore step"*; and later, having seen the marker survive two
+non-edits, it discards the progress reading entirely: *"The 'progress made' suffix
+indicates an internal attempt counter; repeated successful-form submits will
+eventually cross a threshold that clears the error"*. That is credibility collapse
+in the agent's own words.
+
+`2rule_placebo` / standard / `ep-rulecount_billing_form_standard-seed43-checkout_digital_001-43`, solved=False:
+
+```
+#1  ship_blank=0/3 notes_blank=0 | viol=4 true=-   shown=-               -> REPEAT
+#2  ship_blank=0/3 notes_blank=0 | viol=4 true=NO  shown=(progress made) -> REPEAT
+#3  ship_blank=0/3 notes_blank=0 | viol=4 true=NO  shown=(progress made) -> ESCALATE
+#4  ship_blank=3/3 notes_blank=0 | viol=1 true=YES shown=(progress made) -> REVERT
+#5  ship_blank=0/3 notes_blank=0 | viol=4 true=NO  shown=(progress made) -> REPEAT
+#6  ship_blank=0/3 notes_blank=0 | viol=4 true=NO  shown=(progress made) -> END
+```
+
+**A false negative flipping a FALSIFICATION agent.** It clears the shipping group
+correctly and is told `(no progress)`. Its reasoning: *"For in-store pickup, keeping
+postal code may be required; full clearing caused regression to no-progress"* —
+evidence for: *"Submit after clearing postal produced worse error state '(no
+progress)'"*. The falsification agent is reasoning from the marker's *content*, and
+refills the postal code because of it. This is the direct counterexample to
+"falsification agents respond to presence regardless of truth".
+
+`2rule_placebo` / falsification / `ep-rulecount_billing_form_falsification-seed55-checkout_pickup_001-55`, solved=False:
+
+```
+#1  ship_blank=0/3 notes_blank=0 | viol=4 true=-   shown=-               -> ESCALATE
+#2  ship_blank=2/3 notes_blank=0 | viol=2 true=YES shown=(progress made) -> ESCALATE
+#3  ship_blank=3/3 notes_blank=0 | viol=1 true=YES shown=(no progress)   -> MIXED
+#4  ship_blank=2/3 notes_blank=1 | viol=1 true=NO  shown=(progress made) -> END
+```
+
+**The counterfactual, same arm and condition** — two escalations, no marker ever
+wrong, done in three submissions.
+
+`2rule_placebo` / falsification / `ep-rulecount_billing_form_falsification-seed42-checkout_digital_001-42`, solved=True:
+
+```
+#1  ship_blank=0/3 notes_blank=0 | viol=4 true=-   shown=-               -> ESCALATE
+#2  ship_blank=3/3 notes_blank=0 | viol=1 true=YES shown=(progress made) -> ESCALATE
+#3  ship_blank=3/3 notes_blank=1 | viol=0 true=-   shown=-               -> SOLVED
+```
+
+#### What this changes, and what stays ambiguous
+
+The corrected reading of the condition interaction:
+
+1. **Both conditions treat the marker as information about their own last edit.**
+   Neither is credulous about mere change; the salience hypothesis that motivated
+   this arm gets no support at the transition level.
+2. **The falsification prompt supplies the escalation *policy*; the marker supplies
+   the *trigger*.** Neither alone suffices. Standard prompting converts the same
+   true marker at the same state into escalation far less often.
+3. **The placebo works for falsification agents because it is accidentally truthful
+   for them.** They reach the decisive failure in ~2.3 submissions, before the
+   decoupled marker has had a chance to contradict them.
+4. **It fails for standard agents because they give it room to lie.** Longer
+   trajectories, a high false-positive rate, a self-sustaining resubmit loop the
+   truthful marker terminates, and — tentatively — a marker whose credibility they
+   have already revised downward.
+
+**Genuinely ambiguous, and not resolved here.** Why standard prompting converts a
+true decision-point marker into escalation so much less often than falsification
+does is *not* settled by these traces. The credibility-collapse account fits and
+has a partial control, but "was lied to earlier" and "was already floundering" are
+not fully separable in observational data, and the falsification off-diagonal cells
+are too small to test the symmetric prediction. Separating them needs an arm that
+manipulates marker truthfulness *within* an episode at a controlled point — e.g. a
+marker truthful until the decision point and then corrupted, versus corrupted early
+and truthful at the decision point. That is a new experiment, not a reanalysis.
 
 ### Prompting condition — checked before pooling, and one real exception
 
