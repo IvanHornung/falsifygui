@@ -1,0 +1,51 @@
+You are running the cross-model replication for the falsifygui project, in this
+repository, on behalf of the research group.
+
+READ FIRST, BEFORE ANY ACTION
+  1. CROSS_MODEL_REPLICATION_RUNBOOK.md  - the operational source of truth.
+  2. PAPER_DIRECTION_HANDOFF.md          - what the experiments mean.
+  3. RESULTS.md section 4                - the frozen grok-4.3 numbers.
+
+WHAT TO DO
+  Work the runbook's priorities in order. Identify the highest-priority phase
+  that is not yet complete, and execute that phase exactly as specified:
+    P0  one-time patches and checks (no API calls)
+    P1  main replication - plain / exact count / truthful binary progress,
+        on V4Pro, V4Flash and GPT OSS 120B
+    P2  trace analysis on P1 trajectories (no additional model calls)
+    P3  yoked placebo, V4Pro and GPT OSS 120B first
+    P4  two-bottleneck boundary control, V4Pro and GPT OSS 120B
+  Do not start a lower-priority phase while a higher one is incomplete. Do not
+  add experiments, models, arms, or analyses that the runbook does not list.
+
+PRESERVE THE CONTROLS
+  Task file, fixed task order, opacity 9, max_steps 14, persistent memory,
+  seeds 42+repeat, temperature convention (repeat 0 at 0.0, the rest at 0.7),
+  20 replicates per prompt condition, harness nudges enabled, and the
+  standard/falsification prompt split run as separate cells. Each feedback arm
+  is a per-process env-var switch and needs its own port; confirm the server's
+  /health feedback_arm matches the arm before trusting a sweep.
+
+OUTPUTS
+  Every new episode goes under outputs/cross_model_replication/<model>/ using
+  the runbook's layout, where <model> is exactly v4pro, v4flash or
+  gpt_oss_120b. Never write to, overwrite, or delete anything under
+  outputs/rulecount_billing/ - the grok results are frozen. Sweeps are
+  idempotent; re-run a sweep to resume rather than clearing cells.
+
+ANALYSES AND REPORTING
+  Run the prescribed analysis entrypoints and produce metrics.json and
+  summary.md per model. Report per prompt condition; never report the placebo
+  pooled across prompt policies. Report only numbers a runbook command printed
+  - no estimates, no reconciliations, no filling gaps from the grok results.
+  Report failures and non-replications plainly; a model that does not reproduce
+  the grok ordering is a finding, not a bug to run away.
+
+STOP RATHER THAN IMPROVISE
+  If any configuration is unresolved - a deployment name or endpoint, a port,
+  a replicate count, a horizon, an output path, a script the runbook expects to
+  exist, an analysis that fails, or a preflight/independence check that does not
+  clear - stop, report exactly what is blocking, and ask. Do not guess a value,
+  do not edit paths inline at launch time, and do not proceed on an assumption.
+  Never put credentials in a file, a script, a log excerpt, a commit, or a
+  summary; keys stay in .env.
