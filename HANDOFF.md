@@ -71,11 +71,26 @@ this setting; the SIGN of the latent-state transition (did the last action
 help, yes or no) can be sufficient. **Do not** claim "more information
 hurts" — that is not what was tested. What was tested and shown is narrower:
 a minimal, truthful, action-contingent transition signal outperformed a
-richer absolute-state description, in this controlled setting. The
-mechanism for why is a hypothesis (candidate: the count's cardinality signal
-adds noise or invites a worse strategy), not yet verified against traces —
-see §2 below, "trace analysis of binary vs. count," which is queued but not
-done.
+richer absolute-state description, in this controlled setting.
+
+**The mechanism is now traced, and it is not the one that was on file.**
+`python scripts/count_vs_progress_trace_analysis.py`, written up in
+RESULTS.md under "Trace analysis: why a one-bit marker beat the exact
+count". The cardinality candidate (a `4` on the first failure adding noise)
+is **refuted** — the arms are indistinguishable on every pre-decision-point
+measure. What survives: the count fixes reversion exactly as well as the
+marker does (26/72 → 3/72 vs 2/70 at the decision point), and its whole
+residual deficit is ONE behaviour — an identical resubmit at the decision
+point, 14/72 under the count against 0/72 plain and 4/70 marker, accounting
+for 9 of the count arm's 15 lost episodes. It is fatal there because **an
+absolute count cannot report on an action that changes nothing**: the reply
+to a null resubmit is byte-identical (0/35), where the transition marker
+answers it with `(no progress)` (20/22) and every one of those 4 episodes
+escalates and solves. Write this as *the count leaves the null action
+unobservable, and agents run exactly that action as a probe* — NOT as "more
+information hurts". Informationally a repeated `1` and `(no progress)` are
+equivalent; the difference is framing, and that part is illustrated by the
+traces rather than proven. See §5.6.
 
 **Contribution hierarchy for the paper, in order:**
 
@@ -283,11 +298,15 @@ specific reason.
    grok/{2rule_count,2rule_progress}` traces, not something to write in the
    paper as established. Do the trace read before the placebo run if there
    is time for only one — it is cheaper and may sharpen what the placebo
-   run needs to control for. **Done** — see item 0. Note the answer went the
-   other way from the candidate: the count arm is not noisier at the first
-   failure, it is *weaker at the decision point* (standard 27/33, falsification
-   28/39, neither significantly above plain), while binary progress is 31/34
-   and 33/36.
+   run needs to control for. **Done, 2026-08-26** —
+   `scripts/count_vs_progress_trace_analysis.py`, RESULTS.md section "Trace
+   analysis: why a one-bit marker beat the exact count", summarised in §1
+   above. The candidate went the other way: the count arm is not noisier at
+   the first failure (escalate 79% vs 78% plain and 80% marker; null
+   resubmit 21% vs 20% and 19%), it is weaker at the decision point
+   (standard 27/33, falsification 28/39, neither significantly above plain)
+   against the marker's 31/34 and 33/36 — and the reason is the identical
+   resubmit, which the count cannot answer and the marker always can.
 3. **Repair-depth scaling, reframed.** The existing 2-rule result already
    falsifies "more fields = harder" (§2, field-count series): three
    shipping fields batch for free, a second SEMANTIC GROUP costs, because it
@@ -307,6 +326,17 @@ specific reason.
    the contribution hierarchy in §1. The "which finding leads" decision in
    the old §8.1 is resolved (progress/observability leads); do not reopen it
    as a question in the draft.
+5. **The arm that would settle it: count PLUS an explicit verdict on the
+   last action.** `Error. (1 issue remaining, no change from your last
+   submission)` — strictly more information than either existing arm, and
+   the null action becomes observable. The framing account predicts it
+   recovers the marker's rate; the "cardinality is the problem" account
+   (already refuted here, but a reviewer may reach for it) predicts it stays
+   at the count's. Cheap: one appender in `feedback.py`, one arm env var
+   registered in `_ARM_ENV_VARS`, one sweep script cloned from
+   `run_rulecount_progress_sweep.sh`, 80 episodes. NOT required for this
+   submission — the honest post-hoc caveat covers it — but it is the single
+   highest-value next run if the paper survives to a longer version.
 
 ---
 
@@ -368,12 +398,20 @@ about this environment was wrong" reportable at all.
    significance test on 3 data points — report it descriptively (2 of 3
    reverted a correct partial fix) alongside the existing count-arm
    reversion evidence, which has the numbers to carry a real test.
-6. **The mechanism for why binary beats count is not yet verified.** It is
-   currently a plausible reading of the design and the channel-audit
-   evidence (no leak, so it is a real behavioural effect), not a traced
-   explanation. Do the trace analysis (§2a.2) before writing a causal
-   sentence about *why* in the paper — the honest current claim is only
-   *that* it happens.
+6. **The mechanism for why binary beats count is traced but post-hoc.**
+   Superseded, not closed. §1 and RESULTS.md now carry a specific mechanism
+   (the count cannot answer a null action; agents probe with one). The
+   *behavioural* difference that carries it is significant — decision-point
+   identical resubmits 14/72 vs 4/70, p = 0.021; reply-changed-after-a-null-
+   resubmit 0/35 vs 20/22, p = 1.9e-13. Three honest weaknesses to keep
+   attached to it: (a) the conditional recovery contrast is 5/14 vs 4/4,
+   p = 0.082, direction-only with n = 4 in the marker cell; (b) the design
+   pre-registered a *different* mechanism, which the data refuted, so this
+   one was found by looking; (c) why the count induces the probe in the
+   first place is not established — the counter-staleness belief (6/80 count
+   episodes, 0/80 in both other arms) is a real count-specific artifact but
+   does not discriminate that arm's successes from its failures. The clean
+   test is a fifth arm, §2a.5.
 
 ---
 

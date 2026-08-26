@@ -788,6 +788,21 @@ def main() -> int:
     ):
         out(L, *_placebo_traces())
 
+    # ---- 5a-quinquies. trace analysis of count vs. binary progress.
+    # Same arrangement and the same reason: generated, not hand-written, so
+    # --write cannot destroy it. Owned by
+    # scripts/count_vs_progress_trace_analysis.py.
+    try:
+        from count_vs_progress_trace_analysis import (  # noqa: E402
+            markdown_section as _cvp_traces,
+        )
+    except ImportError:  # pragma: no cover - defensive
+        _cvp_traces = None
+    if _cvp_traces is not None and glob.glob(
+        f"{RC}/grok/2rule_progress/*/opacity_9/**/events.jsonl", recursive=True
+    ):
+        out(L, *_cvp_traces())
+
     # ---- 5a. does the prompting condition moderate anything?
     out(L, "### Prompting condition — checked before pooling, and one real exception", "",
         "`DERIVED`. Every figure in this file pools `standard` and `falsification` unless",

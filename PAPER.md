@@ -499,18 +499,13 @@ every one of 111 logged submissions (grok) / 344 (deepseek). This is a real
 behavioural effect, not an artifact of the manipulation leaking more than
 intended.
 
-**What is NOT yet established, and must not be overclaimed.** *Why* binary
-beats count is an open question. The leading hypothesis — the count's
-cardinality signal (seeing "4" on the first failure) is not neutral as
-assumed when the count arm was designed, and may add noise or invite a
-worse search strategy relative to a clean go/no-go signal — is checked
-against trajectories in §4.4a.1 below (via the decision-point analysis run
-for the placebo control, which covers all four arms), not confirmed: the
-count arm converts a true decision-point marker into escalation less often
-than binary progress does (72–82% vs 89–92%), consistent with the
-cardinality signal costing something, but the trace analysis was not
-designed to isolate why. Write the *that* as established, the *why* as
-open.
+**Why binary beats count is now traced (§4.4a.2).** The leading hypothesis
+on file when the count arm was designed — its cardinality signal (seeing
+"4" on the first failure) adds noise or invites a worse search strategy —
+is refuted: the arms are indistinguishable on every measure taken before
+the decision point (first-failure escalation, first-failure null-resubmit
+rate, submissions needed to reach the partial repair). What separates them
+is a single behaviour at the decision point itself, traced in §4.4a.2.
 
 **DeepSeek: directionally consistent, not a replication.** 23/44 (52%) →
 54/80 (67%, binary) vs 26/40 (65%, count); no comparison reaches
@@ -549,6 +544,76 @@ The binary-progress result changed two things at once: the marker now carried a 
 
 **Consequence for §4.4a.** Do not write the binary-progress claim as universal, and do not write the mechanism as "truthfulness only matters under standard prompting" — the traces refute that. Both conditions read the marker as information about their own last edit; what differs between them is how much room a decoupled marker gets to contradict an agent before the one failure that decides the episode. Write the mechanism as observability-driven in both conditions, with the falsification-condition placebo result explained by early, low-exposure decision points rather than by indifference to truth. This is an interesting and unplanned finding in its own right — trace-level behavioural evidence, not just aggregate solve rates — and can be presented as such rather than as an unresolved caveat.
 
+
+## 4.4a.2 Mechanism: why binary beats count
+
+`DERIVED`, from existing logs only — no new episodes were run.
+`python scripts/count_vs_progress_trace_analysis.py`, full tables in
+`RESULTS.md` ("Trace analysis: why a one-bit marker beat the exact count").
+Same unit of analysis as §4.4a.1: a failed submission and the one that
+follows it, at opacity 9 on the two exception tasks.
+
+**The whole gap is one behaviour at one submission.** Bucketing every
+episode by what it did at the decision point (first failure after the
+shipping group is cleared) accounts for the outcome exactly: escalating
+there is equivalent to solving in all three arms (44/44 plain, 55/55 count,
+64/64 progress), so the arms differ only in how often they escalate there
+— 61% plain, 76% count, 91% progress. The count fixes the plain arm's
+dominant failure, reversion of a correct partial repair, exactly as well as
+the marker does (26/72 → 3/72 vs 2/70). What it does not fix, and the
+marker does, is an **identical resubmit** at the decision point: 0/72
+plain, 14/72 count (p = 6.1e-05 vs plain), 4/70 progress (p = 0.021 vs
+count). That single bucket holds 9 of the count arm's 15 lost episodes and
+0 of the marker's.
+
+**The mechanism: an absolute count cannot answer an action that changes
+nothing.** A count describes the page state; a null resubmit leaves the
+state unchanged, so the count's reply is byte-identical to the one before
+it (0/35 changed, across the whole corpus). The marker is computed over a
+transition, `|V(x_t)| < |V(x_prev)|`, so a null action is exactly the case
+it is built to speak to, and it always answers `(no progress)` (20/22
+changed; p = 1.9e-13 vs count). At the decision point, all four marker-arm
+null resubmits got `(progress made)` → `(no progress)`, escalated on the
+next submission, and solved; the count's fourteen got `(1 issue remaining)`
+twice, and only 5 recovered. In a representative pair sharing the same
+task, condition and form states, the count agent treats the unchanged
+number as a fact about the page — "error count stable at 1" — and restores
+the whole shipping block it had just correctly cleared; the marker agent
+reads `(no progress)` as a verdict on its last edit and moves to the notes
+field instead.
+
+**The pre-registered cardinality candidate is refuted, not just
+unconfirmed.** If a `4` on the first failure added noise, the count arm
+should diverge from the other two before the decision point. It does not:
+first-failure escalation (78% plain, 79% count, 80% progress), first-
+failure null-resubmit rate (20%, 21%, 19%), episodes reaching the partial
+repair (74, 73, 71 of 80), and mean submission at which it is reached
+(2.58, 2.86, 2.30) are indistinguishable across all three arms. A weaker
+candidate — that the count invites walking the shipping group down one
+field at a time — is also not what separates the arms (count is no worse
+than plain, p = 0.53; the marker, not the count, is what suppresses this
+behaviour).
+
+**What this does and does not license.** It licenses replacing "we do not
+know why binary beats the count" with a specific, traced claim: *the count
+leaves the null action unobservable, and agents run exactly that action as
+a probe*. It does **not** license "more information hurts" — a repeated
+count and `(no progress)` are informationally equivalent; the difference is
+in **framing** (a state description invites reading the residual as a fact
+about the page, a verdict invites attributing it to the last action), and
+that part is illustrated by the traces, not proven by them. Two caveats to
+keep attached: the conditional recovery contrast is 5/14 vs 4/4
+(p = 0.082, direction-only, n = 4); and this analysis is itself post-hoc —
+the design pre-registered a different mechanism, which the data refuted,
+and this one was found by looking. A count-specific side artifact appears
+in the traces (6/80 count episodes reason about the counter's own update
+semantics — whether it is stale, whether it refreshes on submit — against
+0/80 in both other arms) and is a plausible reason the null-resubmit probe
+looks worth running, but it does not discriminate the count arm's
+successes from its failures (2/14 of the resubmitters vs 4/55 of the
+escalators), so it is reported as a side effect, not the cause. The clean
+test, not run here, is a fifth arm pairing the exact count with an
+explicit verdict on the last action.
 
 ## 4.5 The intervention is specific, not a general boost
 
@@ -826,12 +891,15 @@ project caught, and treating it as a finding would be reaching.
 - **Do not** present the binary-progress-vs-count comparison as predicted.
   It wasn't (`designs/binary_progress_feedback.md` §4) — report it as the
   surprise it was.
-- **Do not** assert a mechanism for *why* binary beats count. The trace
-  analysis run for the placebo control (§4.4a.1) covers all four arms and is
-  consistent with the cardinality-as-noise candidate — count converts a true
-  decision-point marker into escalation less often (72-82%) than binary
-  progress does (89-92%) — but was not designed to isolate the cause.
-  Report *that* it happens; hedge *why*.
+- **The mechanism for *why* binary beats count is now traced (§4.4a.2).**
+  The count cannot answer a null resubmit (byte-identical reply); the
+  marker always can (`(no progress)`). That is a traced behavioural claim,
+  not a hedge. **Still do not** claim "more information hurts" — the two
+  replies are informationally equivalent; only framing differs, and that
+  part is illustrated, not proven. **Still do not** treat the recovery
+  contrast at the decision point as significant (5/14 vs 4/4, p = 0.082,
+  n = 4). **Still do not** present this as pre-registered — it is post-hoc,
+  found after the registered cardinality-noise candidate was refuted.
 - **Do not** force a significance test on the binary-progress arm's
   reversion count (n=3 failures). Descriptive only.
 - **Do not** promote the deepseek prompting-condition confound (§5.6) into
@@ -960,11 +1028,23 @@ recover length.
 - "The falsification-condition placebo result is a decision-point exposure
   effect, not evidence the marker's truth is irrelevant under that prompt."
 
+**Also now safe to write, with the mechanism trace landed** (§4.4a.2):
+- "Binary progress beats the count because an absolute count cannot report
+  on an action that changes nothing, and agents run exactly that action as
+  a probe." — traced: the count's reply to a null resubmit is
+  byte-identical to the previous failure (0/35); the marker's is not
+  (20/22), and the count's entire residual deficit sits in that one
+  behaviour at the decision point.
+- "The pre-registered cardinality-noise candidate does not explain the
+  gap." — refuted: the count and progress arms are indistinguishable on
+  every measure taken before the decision point.
+
 **Still NOT safe to write:**
-- "Binary progress beats the count because [any mechanism]." — the trace
-  analysis narrows candidates (§4.4a.1) but does not settle *why* the count's
-  cardinality signal costs something; mechanism still unverified.
-- "More information hurts recovery." — not what was tested.
+- "More information hurts recovery." — not what was tested; the count's
+  reply and the marker's reply are informationally equivalent, and the
+  difference the traces support is framing, not information quantity.
+- "The count-vs-progress mechanism was predicted or pre-registered." — it
+  was found post-hoc after the registered candidate was refuted.
 - "Why standard prompting converts a true decision-point marker into
   escalation less often than falsification does" — the credibility-collapse
   account in `RESULTS.md` fits the traces and survives one confound check,

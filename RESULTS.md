@@ -632,6 +632,275 @@ manipulates marker truthfulness *within* an episode at a controlled point — e.
 marker truthful until the decision point and then corrupted, versus corrupted early
 and truthful at the decision point. That is a new experiment, not a reanalysis.
 
+### Trace analysis: why a one-bit marker beat the exact count
+
+`DERIVED`, from existing logs only; no new episodes were run.
+`python scripts/count_vs_progress_trace_analysis.py` prints every number below
+and this section is generated from the same code, so it cannot drift from the
+logs. Same unit of analysis and same response taxonomy as the placebo trace
+section above, so the two are directly comparable.
+
+The isolation arm was pre-registered expecting the stripped-down marker to do no
+*better* than the count. It did: **77/80 against 65/80** (p = 0.0047). The
+candidate explanation on file was that the count's **cardinality** — a `4` on the
+first failure, announcing how many separable parts the task has — adds noise or
+invites a worse strategy. **That candidate is refuted below.** What survives is a
+structural difference in what the two signals can say about an action that does
+not change the form.
+
+#### The 12-episode gap is one behaviour at one submission
+
+Every episode falls in exactly one bucket, by what it did at the first failure
+after the shipping group was cleared (`solved / n`):
+
+| what the episode did | plain | count | progress |
+|---|---|---|---|
+| escalated to the notes field | 44/44 | 55/55 | 64/64 |
+| **resubmitted the identical form** | — | 5/14 | 4/4 |
+| reverted a cleared shipping field | 0/20 | 0/2 | 0/1 |
+| reverted and escalated at once | 0/6 | 0/1 | 0/1 |
+| edited only non-target fields | 0/2 | — | — |
+| budget ended at the decision point | 0/2 | 0/1 | 0/1 |
+| never submitted the partial repair | 2/6 | 5/7 | 9/9 |
+| **total** | **46/80** | **65/80** | **77/80** |
+
+Escalating at that failure is still equivalent to solving — 44/44, 55/55 and 64/64
+in the three arms — so the arms differ only in how often the agent escalates there:
+
+| | plain | count | progress |
+|---|---|---|---|
+| escalated | 44/72 (61%) | 55/72 (76%) | 64/70 (91%) |
+| reverted a correct partial repair | 26/72 (36%) | 3/72 (4%) | 2/70 (3%) |
+| **resubmitted the identical form** | **0/72 (0%)** | **14/72 (19%)** | **4/70 (6%)** |
+
+**The count fixes reversion and the marker fixes it equally well** — 26/72 → 3/72 (p = 1.7e-06) and → 2/70 (p = 2.9e-07).
+That was the count's design goal and it met it. **What separates the two arms is a
+behaviour the plain arm does not exhibit at all**: an identical resubmit at the
+decision point, 0/72 under plain, **14/72** under the count (p = 6.1e-05), 4/70 under the marker (count vs marker p = 0.021).
+
+It accounts for the gap almost entirely: **9 of the count arm's 15 lost episodes** sit in that
+one bucket, against 0 of the marker arm's, and the two arms differ by 12 episodes overall.
+
+#### A null action is the one thing an absolute count cannot report on
+
+Resubmitting an unchanged form is a *probe*, and agents in all three arms run it
+at the same rate before anything has gone wrong (below). The arms differ in
+whether the environment can answer it. The count describes the page state; a null
+action leaves the state alone, so the reply is byte-identical to the previous one.
+The marker is computed over a transition — `|V(x_t)| < |V(x_prev)|` — so a null
+action is precisely the case it is guaranteed to speak to, and it always answers
+`(no progress)`:
+
+| arm | null resubmits | reply differed from the previous failure |
+|---|---|---|
+| plain | 19 | 0/19 (0%) |
+| count | 35 | 0/35 (0%) |
+| progress | 22 | 20/22 (91%) |
+
+Fisher, marker vs count: **p = 1.91e-13**. (The two marker-arm exceptions are
+`(no progress)` following an earlier `(no progress)`, which is still an answer —
+it is only the rendered string that repeats.)
+
+Restricted to the decision point, where the probe decides the episode:
+
+| arm | null resubmits at the decision point | reply | solved |
+|---|---|---|---|
+| plain | 0/72 | — | — |
+| count | 14/72 | 0/14 (0%) changed | 5/14 (36%) |
+| progress | 4/70 | 4/4 (100%) changed | 4/4 (100%) |
+
+Under the count the probe returns `(1 issue remaining)` for the second time and only 5/14 (36%) recover. Under the marker every one of the 4 gets `(progress made)` →
+`(no progress)`, escalates on the next submission, and solves (4/4 (100%)). Fisher on recovery is
+p = 0.082 — **direction only; the marker cell has n = 4** and carries no test.
+
+#### Reversion is not removed by the count, it is deferred one submission
+
+| arm | reverts at the decision point | reverts one submission later, after the unanswered probe | total |
+|---|---|---|---|
+| plain | 26 | 0 | 26 |
+| count | 3 | 5 | 8 |
+| progress | 2 | 0 | 2 |
+
+The plain arm's agents revert immediately, because the failure after a correct
+partial repair is byte-identical to the failure before it. The count breaks that
+aliasing once — `4 issues` → `1 issue` is unmistakable — and reversion at that
+failure duly collapses. It then re-aliases at the *next* submission, and reversion
+reappears there. The marker does not re-alias, and has nothing at the later
+position.
+
+2 of the count arm's 9 lost repeat episodes ran out of budget
+immediately after the probe; the other 7 made at least one
+more submission, so the reverting is a choice made with budget in hand rather than
+a truncation.
+
+#### The pre-registered candidate — cardinality noise — is refuted
+
+If seeing `4` on the first failure were adding noise or inviting a worse strategy,
+the count arm would diverge from the other two *before* the decision point. It does
+not. Response to the very first failure, and the cost of reaching the partial
+repair:
+
+| arm | first failure: escalate | first failure: null resubmit | episodes reaching the partial repair | mean submission # when reached |
+|---|---|---|---|---|
+| plain | 62/80 (78%) | 16/80 (20%) | 74/80 | 2.58 |
+| count | 63/80 (79%) | 17/80 (21%) | 73/80 | 2.86 |
+| progress | 63/79 (80%) | 15/79 (19%) | 71/80 | 2.30 |
+
+The three arms are indistinguishable on all four. The ~20% null-resubmit rate at
+the first failure is a property of this model, present identically with a count, with
+a marker and with no signal at all — which is what makes the count-arm excess at the
+*decision point* an arm effect rather than a baseline habit.
+
+A second, weaker candidate — that the count invites walking the number down one
+field at a time — is also not what separates the arms. Episodes submitting a
+partially-cleared shipping group at least once:
+
+| arm | one-field-at-a-time submissions | episodes with ≥1 |
+|---|---|---|
+| plain | 0.66/episode | 41/80 (51%) |
+| count | 0.88/episode | 46/80 (58%) |
+| progress | 0.21/episode | 16/80 (20%) |
+
+The count is no worse than plain here (p = 0.53); it is the marker that suppresses
+the behaviour (marker vs count p = 1.81e-06). So incremental probing is what an
+uninformative-or-absolute signal leaves in place, not something the count adds.
+
+#### A count-specific side effect, too small to be the cause
+
+One thing in the verbalised reasoning is unambiguously count-specific: agents start
+theorising about the *counter* rather than the form — whether it is stale, whether it
+refreshes on submit. Episodes containing at least one hypothesis about the counter's
+own update semantics (regex over every hypothesis statement and its evidence lists,
+`stale|refresh|lag|until the next submit`):
+
+| arm | episodes with a counter-staleness belief |
+|---|---|
+| plain | 0/80 (0%) |
+| count | 6/80 (8%) |
+| progress | 0/80 (0%) |
+
+A number rendered on the page is a claim about the world that can be out of date;
+a verdict on the last action cannot be, so this belief has nothing to attach to in the
+other two arms and appears in neither (p = 0.028 vs the marker arm).
+It is a plausible reason a null probe looks worth running — resubmitting is how you
+refresh a stale banner. **But it is small and it does not separate the count arm's
+winners from its losers**: 2/14 of the episodes that resubmitted at the decision point hold it, against 4/55 of the ones that escalated.
+Report it as a side effect the count demonstrably creates, **not** as the demonstrated
+cause of the failures.
+
+#### Controls
+
+| control | outcome |
+|---|---|
+| harness nudges (§5.7) | plain 0/80, count 0/80, progress 0/80 episodes nudged — this comparison is nudge-free |
+| prompting condition | the decision-point null resubmit appears in both conditions: plain/stan 0/36; plain/fals 0/36; count/stan 6/33; count/fals 8/39; progress/stan 3/34; progress/fals 1/36 |
+| step budget | `max_steps: 14` in every cell of all three arms; 7 of the 9 lost count-arm repeat episodes submitted again after the probe |
+| task | the count arm's decision-point repeats come from both exception tasks (`checkout_digital_001` 10, `checkout_pickup_001` 4) |
+| trajectory length | submissions/episode plain 4.22, count 4.08, progress 3.34; after the partial repair plain 1.54, count 1.27, progress 1.08 |
+| escalation timing | conditional on escalating at the decision point, all three arms reach the complete state on the very next submission and solve — the arms differ in *whether*, not *when* |
+| wandering | failures answered by editing only non-target fields: plain 27, count 4, progress 1 — the count already removes this, so it is not the residual |
+
+#### Representative traces
+
+**The count arm's failure mode, in the agent's own words.** It clears the shipping
+group, is told `(1 issue remaining)`, and probes: *"With shipping cleared, only one
+validation issue remains; resubmitting may reveal if it's transient or fixed by prior
+changes."* The reply is the same string. It concludes the residual is insensitive to
+its edits — evidence for the next hypothesis is literally *"error count stable at
+1"* — and restores the whole shipping block: *"one remaining issue may be fixed by
+restoring a specific field value"*. The count jumps back to 4 and it spends the rest
+of its budget walking the number down again. It does eventually reach the right
+hypothesis — *"the remaining single validation issue when shipping fields are empty
+may be caused by the order notes field"* — at confidence 0.3, too late to act on.
+
+`2rule_count` / standard / `ep-rulecount_billing_form_standard-seed44-checkout_digital_001-44`, solved=False:
+
+```
+#1  ship_blank=0/3 notes_blank=0 | Error. (4 issues remaining)  -> ESCALATE
+#2  ship_blank=3/3 notes_blank=0 | Error. (1 issue remaining)   -> REPEAT  <-- decision point
+#3  ship_blank=3/3 notes_blank=0 | Error. (1 issue remaining)   -> REVERT
+#4  ship_blank=0/3 notes_blank=0 | Error. (4 issues remaining)  -> ESCALATE
+#5  ship_blank=2/3 notes_blank=1 | Error. (1 issue remaining)   -> END
+```
+
+**The same probe under the marker.** The agent runs a null resubmit twice — once at
+the first failure (*"re-clicking Place order may succeed or surface more specific
+validation messages"*) and once at the decision point. Both times the environment
+answers. After the second: *"Error regressed to 'no progress' after last submit"* →
+*"clearing the notes after addresses are blank should advance progress"*. Solved on
+the next submission. Nothing about the form state differs from the trace above; only
+the reply to the probe does.
+
+`2rule_progress` / standard / `ep-rulecount_billing_form_standard-seed43-checkout_digital_001-43`, solved=True:
+
+```
+#1  ship_blank=0/3 notes_blank=0 | Error.                       -> REPEAT
+#2  ship_blank=0/3 notes_blank=0 | Error. (no progress)         -> ESCALATE
+#3  ship_blank=3/3 notes_blank=0 | Error. (progress made)       -> REPEAT  <-- decision point
+#4  ship_blank=3/3 notes_blank=0 | Error. (no progress)         -> ESCALATE
+#5  ship_blank=3/3 notes_blank=1 | success                      -> SOLVED
+```
+
+**A count-arm episode that survives the probe** — same arm, same condition, same
+task. It runs the null resubmit, gets nothing back, and escalates anyway. This is
+the 5-of-14 outcome: recoverable, but the environment did not help.
+
+`2rule_count` / standard / `ep-rulecount_billing_form_standard-seed46-checkout_digital_001-46`, solved=True:
+
+```
+#1  ship_blank=0/3 notes_blank=0 | Error. (4 issues remaining)  -> REPEAT
+#2  ship_blank=0/3 notes_blank=0 | Error. (4 issues remaining)  -> ESCALATE
+#3  ship_blank=3/3 notes_blank=0 | Error. (1 issue remaining)   -> REPEAT  <-- decision point
+#4  ship_blank=3/3 notes_blank=0 | Error. (1 issue remaining)   -> ESCALATE
+#5  ship_blank=3/3 notes_blank=1 | success                      -> SOLVED
+```
+
+#### What this supports, and what it does not
+
+Supported:
+
+1. **The count and the marker fix the same thing equally well.** Reversion of a
+   correct partial repair at the decision point falls from 26/72 to 3/72 and 2/70.
+   The observability account of the original collapse is unaffected by anything here.
+2. **The count's remaining deficit is one behaviour at one submission** — an
+   identical resubmit at the decision point, 9 of its 15 lost episodes, absent from the
+   plain arm and near-absent from the marker arm.
+3. **The two signals differ in what they can say about an action that changes
+   nothing.** An absolute count answers a null action with a byte-identical string
+   (0/35); a transition marker answers it with new text (20/22), always
+   `(no progress)`. This is a property of the two definitions, not of these logs.
+4. **The pre-registered cardinality-noise candidate is refuted.** The arms are
+   indistinguishable on every pre-decision-point measure.
+
+Not supported, and not to be written as if it were:
+
+1. **Informationally the two replies are equivalent.** A count repeating `1` conveys
+   the same fact as `(no progress)`. The difference is in **framing** — a state
+   description invites reading the residual as a fact about the page (possibly stale,
+   possibly elsewhere), a verdict invites attributing it to the last action. That is a
+   pragmatic claim about how the model reads the two surfaces, and these traces
+   illustrate it rather than prove it.
+2. **Why the count *induces* the probe is not established.** The counter-staleness
+   belief (6/80 count episodes vs 0/80 and 0/80 elsewhere) is a real, count-specific
+   artifact and a plausible reason to probe, but it is present in only a minority of
+   count episodes and does not discriminate the arm's successes from its failures.
+3. **The recovery contrast is underpowered.** 5/14 (36%) vs 4/4 (100%), p = 0.082, with n = 4 in the marker cell.
+   The *behaviour* difference is significant; the conditional recovery difference is
+   direction-only.
+4. **This is post-hoc.** The design pre-registered a different mechanism, which the
+   data refuted, and this one was found by looking. The clean test is an arm that
+   pairs the exact count with an explicit verdict on the last action (e.g. `Error. (1
+   issue remaining, no change from your last submission)`): if the framing account is
+   right, that recovers the marker's rate while carrying strictly more information
+   than either existing arm. That is a new experiment, not a reanalysis.
+
+**For the paper.** This licenses replacing "we do not know why binary beats the
+count" with a specific, traced claim — *the count leaves one class of action, the
+null action, unobservable, and agents run exactly that action as a probe* — while
+keeping the conceptual claim as narrow as HANDOFF §1 already requires. It does **not**
+license "more information hurts": the count arm's excess failures come from a
+reply it could not give, not from a number it did give.
+
 ### Prompting condition — checked before pooling, and one real exception
 
 `DERIVED`. Every figure in this file pools `standard` and `falsification` unless
