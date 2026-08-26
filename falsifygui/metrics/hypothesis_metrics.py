@@ -131,7 +131,9 @@ _NEGATED_EDIT = re.compile(
 # list of the three environments' condition nouns rather than something
 # open-ended, so adding an environment is a visible edit here rather than a
 # silent miss.
-_CONDITION_NOUNS = r"account type|delivery method|order type|registration type|vehicle status|account category"
+_CONDITION_NOUNS = (
+    r"account type|delivery method|order type|registration type|vehicle status|account category"
+)
 _CONDITIONAL = re.compile(
     rf"\b(depends on|may be an exception|may depend|conditional|{_CONDITION_NOUNS})\b", re.I
 )

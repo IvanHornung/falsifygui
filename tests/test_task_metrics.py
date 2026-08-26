@@ -7,12 +7,12 @@ from falsifygui.metrics.task_metrics import (
 )
 
 
-def _episode(success, gave_up, is_exception_task=False, condition="standard"):
+def _episode(success, gave_up, is_exception_task=False, prompt_strategy="baseline"):
     return {
         "success": success,
         "gave_up": gave_up,
         "is_exception_task": is_exception_task,
-        "condition": condition,
+        "prompt_strategy": prompt_strategy,
     }
 
 
@@ -33,16 +33,22 @@ def test_gave_up_episode_is_counted_in_gave_up_rate_and_excluded_from_failure_no
 def test_gave_up_rate_breakdown_matches_success_rate_breakdown_shape():
     episodes_df = pd.DataFrame(
         [
-            _episode(success=False, gave_up=True, is_exception_task=True, condition="falsification"),
-            _episode(success=True, gave_up=False, is_exception_task=False, condition="standard"),
+            _episode(success=False, gave_up=True, is_exception_task=True, prompt_strategy="counterexample"),
+            _episode(success=True, gave_up=False, is_exception_task=False, prompt_strategy="baseline"),
         ]
     )
     breakdown = gave_up_rate_breakdown(episodes_df)
-    assert set(breakdown) == {"overall", "normal_tasks", "exception_tasks", "condition_falsification", "condition_standard"}
+    assert set(breakdown) == {
+        "overall",
+        "normal_tasks",
+        "exception_tasks",
+        "prompt_strategy_counterexample",
+        "prompt_strategy_baseline",
+    }
     assert breakdown["exception_tasks"] == 1.0
     assert breakdown["normal_tasks"] == 0.0
-    assert breakdown["condition_falsification"] == 1.0
-    assert breakdown["condition_standard"] == 0.0
+    assert breakdown["prompt_strategy_counterexample"] == 1.0
+    assert breakdown["prompt_strategy_baseline"] == 0.0
 
 
 def test_success_and_gave_up_true_is_still_a_success_not_a_give_up_failure():

@@ -69,7 +69,9 @@ def build_combined_summary(root: Path, recompute: bool = False, confidence_bins:
 
         rows.append(
             {
-                "condition": manifest.get("condition") or run_dir.relative_to(root).parts[0],
+                "condition": manifest.get("prompt_strategy")
+                or manifest.get("condition")
+                or run_dir.relative_to(root).parts[0],
                 "opacity": path_fields.get("opacity"),
                 "temperature": manifest.get("temperature", path_fields.get("temperature")),
                 "repeat": path_fields.get("repeat"),

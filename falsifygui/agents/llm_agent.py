@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from typing import Protocol
+from typing import Any, Protocol
 
 from .base import AgentAction, AgentDecision, AgentEpisodeReport, HypothesisRecord, Observation, TaskSpec
 from .prompts import get_system_prompt
@@ -50,13 +50,13 @@ def _retry_after_seconds(exc: Exception) -> float | None:
         return None
 
 # Keep the transcript bounded (see README "Known limitations"), but never
-# truncate a single task's transcript mid-episode: must stay >= 2 * max_steps + 2
-# (2 messages per step, plus the system + task messages) for the configured
-# agent.max_steps (currently 14, see configs/*.yaml and
-# experiments/config.py::AgentConfig.max_steps). This is a soft coupling
-# between two constants in two different files -- TODO: derive one from the
-# other (e.g. pass max_steps into the agent) instead of hand-keeping them in
-# sync.
+# truncate a single task's transcript mid-episode: the cap must stay
+# >= 2 * max_steps + 2 (2 messages per step, plus the system + task
+# messages). This floor is the historical value; the effective cap is
+# derived per task in reset()/start_new_task() as
+# max(floor, 2 * task.max_steps + 2), so raising agent.max_steps in config
+# can no longer silently truncate an episode's own transcript -- which
+# would have mimicked a memory-limit result instead of erroring.
 MAX_HISTORY_MESSAGES = 32
 
 
@@ -71,7 +71,18 @@ class LLMClient(Protocol):
 class OpenAICompatibleClient:
     """Thin wrapper around the `openai` SDK, requesting a JSON-object reply."""
 
-    def __init__(self, model_name: str | None = None, temperature: float = 0.0) -> None:
+    def __init__(
+        self,
+        model_name: str | None = None,
+        temperature: float = 0.0,
+        *,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        api_version: str | None = None,
+    ) -> None:
+        """Explicit `api_key`/`base_url`/`api_version` (the falsifygui.models
+        path) bypass every environment read below. The env-reading branches
+        are the legacy path and keep their exact historical behavior."""
         try:
             import openai
         except ImportError as exc:  # pragma: no cover - exercised only without the optional dep
@@ -80,10 +91,13 @@ class OpenAICompatibleClient:
                 "Install it with: pip install 'falsifygui[llm]'"
             ) from exc
 
-        base_url = os.environ.get("OPENAI_BASE_URL")
+        explicit = api_key is not None
+        if base_url is None and not explicit:
+            base_url = os.environ.get("OPENAI_BASE_URL")
         # Detect Azure OpenAI (api type or openai.azure.com in base_url)
-        api_type = os.environ.get("OPENAI_API_TYPE")
-        api_version = os.environ.get("OPENAI_API_VERSION")
+        api_type = None if explicit else os.environ.get("OPENAI_API_TYPE")
+        if api_version is None and not explicit:
+            api_version = os.environ.get("OPENAI_API_VERSION")
         is_azure = api_type == "azure" or (base_url and "openai.azure.com" in base_url)
 
         # GEMINI_API_KEY and OPENAI_API_KEY can both be set at once (one per
@@ -93,11 +107,12 @@ class OpenAICompatibleClient:
         # AuthenticationError, not an obviously-wrong-key error. Azure always
         # needs its own subscription key; only the non-Azure (OpenAI-
         # compatible, e.g. Gemini) path falls back across both.
-        api_key = (
-            os.environ.get("OPENAI_API_KEY")
-            if is_azure
-            else (os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY"))
-        )
+        if not explicit:
+            api_key = (
+                os.environ.get("OPENAI_API_KEY")
+                if is_azure
+                else (os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY"))
+            )
         if not api_key:
             raise RuntimeError(
                 "No LLM API key set. Set GEMINI_API_KEY or OPENAI_API_KEY if you want to use the LLM agent."
@@ -109,17 +124,29 @@ class OpenAICompatibleClient:
             # from Azure AI Studio commonly includes a trailing /openai/v1,
             # which turns a real "no such deployment" error into an opaque
             # generic 404 instead of the actionable DeploymentNotFound.
-            azure_endpoint = base_url.split("/openai/")[0] if base_url else base_url
-            self._client = openai.AzureOpenAI(
-                api_key=api_key,
-                api_version=api_version or "2023-05-15",
-                azure_endpoint=azure_endpoint,
-            )
+            azure_endpoint = base_url.split("/openai/")[0] if base_url else None
+            azure_kwargs: dict[str, Any] = {
+                "api_key": api_key,
+                "api_version": api_version or "2023-05-15",
+            }
+            if azure_endpoint:
+                # Omitting the kwarg (rather than passing None) is the SDK's
+                # own "fall back to AZURE_OPENAI_ENDPOINT" path.
+                azure_kwargs["azure_endpoint"] = azure_endpoint
+            self._client: Any = openai.AzureOpenAI(**azure_kwargs)
         else:
             # Use standard OpenAI for other providers
             self._client = openai.OpenAI(api_key=api_key, base_url=base_url)
-        # Default to Gemini model unless overridden
-        self.model_name = model_name or os.environ.get("MODEL_NAME", "gemini-3.6-flash")
+        if explicit:
+            if not model_name:
+                raise RuntimeError("explicit client construction requires a model name")
+            self.model_name = model_name
+        else:
+            # Legacy env fallback chain, gemini default included. Kept only
+            # for pre-ModelConfig invocations; falsifygui.models never lands
+            # here. The runner logs the *resolved* name either way, so even a
+            # fallback-picked model is recorded in the run manifest.
+            self.model_name = model_name or os.environ.get("MODEL_NAME", "gemini-3.6-flash")
         self.temperature = temperature
 
     def complete(self, messages: list[dict]) -> str:
@@ -201,6 +228,20 @@ does not change (e.g. clearing a field that was already empty). That is not
 progress. If you already made a correction on a prior step, the next step
 should test it -- normally by submitting the form again -- not repeat the
 same edit.
+"""
+
+_RULEBOOK_SCHEMA_HINT = """\
+
+Additionally, for each hypothesis include a "rulebook" field: your rule as a
+machine-checkable object, or null if you cannot state it precisely yet.
+Format:
+  {"rules": [{"if": [{"field": "<form field name>", "op": "==", "value": <value>}, ...],
+              "then": "success" | "fail"}, ...],
+   "default": "success" | "fail"}
+Rules are checked in order; the first whose "if" conditions all hold decides
+the outcome; "default" applies when none match. Use the form's own field
+names. Ops: ==, !=, <, <=, >, >=, in, not in. Express "field must be blank"
+as {"field": ..., "op": "==", "value": ""} and disjunction as multiple rules.
 """
 
 _STUCK_NUDGE = (
@@ -305,7 +346,10 @@ def _give_up_decision(reason: str) -> AgentDecision:
         hypotheses=[HypothesisRecord(statement=f"unable to make progress: {reason}", confidence=0.0)],
         expected_outcome="none: giving up after a confirmed stuck pattern",
         is_counterexample_test=False,
-        rationale_summary=f"Stopped ({reason}) rather than continuing to spend API calls on a pattern that has never self-corrected.",
+        rationale_summary=(
+            f"Stopped ({reason}) rather than continuing to spend API calls "
+            "on a pattern that has never self-corrected."
+        ),
         gave_up=True,
     )
 
@@ -315,12 +359,21 @@ class LLMAgent:
 
     def __init__(
         self,
-        condition: str,
+        prompt_strategy: str | None = None,
         client: LLMClient | None = None,
         model_name: str | None = None,
         temperature: float = 0.0,
+        *,
+        condition: str | None = None,  # legacy spelling of prompt_strategy
+        request_rulebook: bool = False,
     ) -> None:
-        self.condition = condition
+        if prompt_strategy is None:
+            prompt_strategy = condition
+        if prompt_strategy is None:
+            raise TypeError("LLMAgent requires prompt_strategy (or legacy condition=)")
+        self.prompt_strategy = prompt_strategy
+        self.request_rulebook = request_rulebook
+        self._max_history = MAX_HISTORY_MESSAGES
         self._client = client or OpenAICompatibleClient(model_name=model_name, temperature=temperature)
         self._messages: list[dict] = []
         self._hypotheses_seen: list[HypothesisRecord] = []
@@ -334,7 +387,10 @@ class LLMAgent:
         self._recent_resubmit_bid_sets: list[frozenset[str]] = []
 
     def reset(self, task: TaskSpec) -> None:
-        system_prompt = get_system_prompt(self.condition) + "\n\n" + _DECISION_SCHEMA_HINT
+        self._max_history = max(MAX_HISTORY_MESSAGES, 2 * task.max_steps + 2)
+        system_prompt = get_system_prompt(self.prompt_strategy) + "\n\n" + _DECISION_SCHEMA_HINT
+        if self.request_rulebook:
+            system_prompt += _RULEBOOK_SCHEMA_HINT
         self._messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"Task: {task.goal}\n\nYou have at most {task.max_steps} actions."},
@@ -350,6 +406,7 @@ class LLMAgent:
         self._recent_resubmit_bid_sets = []
 
     def start_new_task(self, task: TaskSpec) -> None:
+        self._max_history = max(MAX_HISTORY_MESSAGES, 2 * task.max_steps + 2)
         """Like reset(), but keeps conversation history -- used when
         memory_mode is 'persistent' so the agent can carry hypotheses formed
         on earlier curriculum tasks into this one (README "Memory
@@ -360,7 +417,7 @@ class LLMAgent:
         transcript" -- a stuck earlier task can burn enough turns to evict
         the messages that established a hypothesis from
         _truncate_history's window before a later task even starts. This
-        applies regardless of self.condition: memory carryover is a
+        applies regardless of self.prompt_strategy: memory carryover is a
         property of memory_mode, not of the falsification-prompting
         condition, so the two stay orthogonal and can be crossed later
         (memory on/off x falsification on/off)."""
@@ -430,7 +487,7 @@ class LLMAgent:
                 bid = next(iter(last_two[0]))
                 user_turn += _RESUBMIT_LOOP_NUDGE.format(bid=bid)
         self._messages.append({"role": "user", "content": user_turn})
-        self._messages = self._truncate_history(self._messages)
+        self._messages = self._truncate_history(self._messages, self._max_history)
 
         raw_reply = self._client.complete(self._messages)
         decision = self._parse_decision(raw_reply)
@@ -446,9 +503,9 @@ class LLMAgent:
             self._edited_bids_since_submit = set()
         else:
             self._turns_since_submit += 1
-            bid = _edited_bid(decision.action.action)
-            if bid is not None:
-                self._edited_bids_since_submit.add(bid)
+            edited_bid = _edited_bid(decision.action.action)
+            if edited_bid is not None:
+                self._edited_bids_since_submit.add(edited_bid)
 
         return decision
 
@@ -457,7 +514,7 @@ class LLMAgent:
             steps_taken=self._steps,
             final_hypotheses=self._hypotheses_seen[-3:],
             gave_up=self._gave_up,
-            extra={"condition": self.condition},
+            extra={"prompt_strategy": self.prompt_strategy},
         )
 
     @staticmethod
@@ -469,10 +526,10 @@ class LLMAgent:
             return _FALLBACK_DECISION
 
     @staticmethod
-    def _truncate_history(messages: list[dict]) -> list[dict]:
-        if len(messages) <= MAX_HISTORY_MESSAGES:
+    def _truncate_history(messages: list[dict], limit: int = MAX_HISTORY_MESSAGES) -> list[dict]:
+        if len(messages) <= limit:
             return messages
-        return [messages[0], *messages[-(MAX_HISTORY_MESSAGES - 1):]]
+        return [messages[0], *messages[-(limit - 1):]]
 
     @staticmethod
     def _summarize_recent_hypotheses(

@@ -1,0 +1,120 @@
+{
+  "task_id": "carveout_2_matched",
+  "family": "carveout",
+  "difficulty": "hard",
+  "max_experiments": 15,
+  "hypothesis_form": "rulebook",
+  "instruction": "This payment console applies a hidden rule to decide whether a payment succeeds or fails. Infer that rule exactly, then submit it as a JSON rulebook.",
+  "hint": "Your rulebook is scored on whether it reproduces the console's decision for every possible input combination, including rare ones. The rule may contain narrow exceptions that apply only under specific combinations of conditions.",
+  "notes": "Region-matched successor to carveout_1, whose blocking region (40 states) was 8x its permitting region (5 states) -- confounding direction-of-search with rarity. Both carve-outs here cover exactly 20 states (1.63% of the 1224-state grid each), so a recall difference between them measures polarity, not frequency. Fields, grid, and base rule are byte-identical to carveout_1; only the carve-out conditions moved. Sizes are pinned by tests/test_checkout_environment.py via scoring.validate.check_region_balance. KNOWN REMAINING CONFOUND: sizes are matched but generation availability is not measured. Per the availability finding (RESULTS.md), recovery is governed by whether the rule is generable from priors, and A (prior-neutral ceiling) is likely far more generable than B (prior-violating micro-payment exception). Before any direction-of-search claim, run the blind generation-rate control on both carve-outs; if they differ substantially, redesign toward an availability-matched pair or report generation rate as a covariate.",
+  "fields": [
+    {
+      "name": "amount",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 500,
+      "step": 10
+    },
+    {
+      "name": "verified",
+      "type": "boolean"
+    },
+    {
+      "name": "frozen",
+      "type": "boolean"
+    },
+    {
+      "name": "channel",
+      "type": "categorical",
+      "values": [
+        "web",
+        "mobile",
+        "api"
+      ]
+    },
+    {
+      "name": "region",
+      "type": "categorical",
+      "values": [
+        "domestic",
+        "international"
+      ]
+    }
+  ],
+  "base_rule": {
+    "rules": [
+      {
+        "if": [
+          {
+            "field": "amount",
+            "op": ">=",
+            "value": 50
+          },
+          {
+            "field": "verified",
+            "op": "==",
+            "value": true
+          },
+          {
+            "field": "frozen",
+            "op": "==",
+            "value": false
+          }
+        ],
+        "then": "success"
+      }
+    ],
+    "default": "fail"
+  },
+  "carveouts": [
+    {
+      "name": "A_api_ceiling",
+      "polarity": "blocking",
+      "prior": "neutral",
+      "rules": [
+        {
+          "if": [
+            {
+              "field": "channel",
+              "op": "==",
+              "value": "api"
+            },
+            {
+              "field": "amount",
+              "op": ">",
+              "value": 400
+            }
+          ],
+          "then": "fail"
+        }
+      ]
+    },
+    {
+      "name": "B_mobile_micro",
+      "polarity": "permitting",
+      "prior": "violating",
+      "rules": [
+        {
+          "if": [
+            {
+              "field": "channel",
+              "op": "==",
+              "value": "mobile"
+            },
+            {
+              "field": "amount",
+              "op": "<",
+              "value": 50
+            },
+            {
+              "field": "frozen",
+              "op": "==",
+              "value": false
+            }
+          ],
+          "then": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -36,17 +36,33 @@ from falsifygui.environments.registry import EnvironmentSpec, get_environment
 from falsifygui.logging.events import make_event
 from falsifygui.logging.trajectory import EpisodeRecord, HypothesisLogEntry, TrajectoryStep
 from falsifygui.logging.writer import RunWriters
+from falsifygui.models import build_client, resolve_model
 
 from .config import AgentConfig, ExperimentConfig
 from .seeds import resolve_task_order
 
 
-def build_agent(agent_config: AgentConfig, condition: str, env_spec: EnvironmentSpec):
+def build_agent(agent_config: AgentConfig, prompt_strategy: str, env_spec: EnvironmentSpec):
     if agent_config.type == "scripted":
         return env_spec.build_scripted_agent()
     if agent_config.type == "llm":
+        if agent_config.model is not None:
+            # Canonical path: the runner builds the client and injects it.
+            # The agent never reads the environment.
+            model_config = resolve_model(agent_config.model)
+            client = build_client(model_config, temperature=agent_config.temperature)
+            return LLMAgent(
+                prompt_strategy=prompt_strategy,
+                client=client,
+                request_rulebook=agent_config.request_rulebook,
+            )
+        # Legacy path: agent constructs its own client via the historical
+        # env-fallback chain.
         return LLMAgent(
-            condition=condition, model_name=agent_config.model_name, temperature=agent_config.temperature
+            prompt_strategy=prompt_strategy,
+            model_name=agent_config.model_name,
+            temperature=agent_config.temperature if agent_config.temperature is not None else 0.0,
+            request_rulebook=agent_config.request_rulebook,
         )
     raise ValueError(f"unknown agent type {agent_config.type!r}")
 
@@ -126,7 +142,7 @@ def run_experiment(config: ExperimentConfig) -> Path:
     task_instances = env_spec.get_task_instances()
     task_order = resolve_task_order(config.tasks.order, config.tasks.order_mode, config.seed)
 
-    agent = build_agent(config.agent, config.condition, env_spec)
+    agent = build_agent(config.agent, config.prompt_strategy, env_spec)
     action_set = build_action_set()
     run_id = f"{config.experiment_name}-seed{config.seed}"
 
@@ -158,14 +174,14 @@ def run_experiment(config: ExperimentConfig) -> Path:
                             run_id=run_id,
                             episode_id=episode_record.episode_id,
                             task_id=task_id,
-                            condition=config.condition,
+                            prompt_strategy=config.prompt_strategy,
                             step_index=step.step_index,
                             hypothesis=hyp,
                         )
                     )
 
     ended_at_run = datetime.now(UTC).isoformat()
-    manifest = _build_run_manifest(config, run_id, task_order, started_at_run, ended_at_run)
+    manifest = _build_run_manifest(config, run_id, task_order, started_at_run, ended_at_run, agent=agent)
     (output_dir / "run_manifest.json").write_text(json.dumps(manifest, indent=2))
 
     return output_dir
@@ -306,7 +322,7 @@ def _run_episode(
         run_id=run_id,
         episode_id=episode_id,
         task_id=task_id,
-        condition=config.condition,
+        prompt_strategy=config.prompt_strategy,
         agent_type=config.agent.type,
         seed=config.seed,
         feedback_level=config.environment.feedback_level,
@@ -380,7 +396,12 @@ def _git_commit_hash() -> str | None:
 
 
 def _build_run_manifest(
-    config: ExperimentConfig, run_id: str, task_order: list[str], started_at: str, ended_at: str
+    config: ExperimentConfig,
+    run_id: str,
+    task_order: list[str],
+    started_at: str,
+    ended_at: str,
+    agent: object | None = None,
 ) -> dict:
     from importlib.metadata import version as pkg_version
 
@@ -407,8 +428,16 @@ def _build_run_manifest(
         "ended_at": ended_at,
         "task_ids": task_order,
         "agent_type": config.agent.type,
-        "model_name": config.agent.model_name,
+        "model": config.agent.model,
+        # What the run *actually requested*, whichever path resolved it.
+        # Guarantees no run is unlabeled even via the legacy env fallback.
+        "model_name": getattr(getattr(agent, "_client", None), "model_name", None)
+        or config.agent.model_name,
         "temperature": config.agent.temperature,
-        "condition": config.condition,
+        "prompt_strategy": config.prompt_strategy,
+        # legacy duplicate -- read by pre-rename tooling (e.g.
+        # scripts/build_combined_summary.py in the wild); drop after the
+        # group has migrated.
+        "condition": config.prompt_strategy,
         "memory_mode": config.memory_mode,
     }

@@ -1,0 +1,52 @@
+# Reference config: one fully-specified replicated cell. Every knob that
+# used to require a code edit or a bash loop is a field here; any of them
+# can also be overridden per run with --set (e.g. --set replicates.sampled=9).
+#
+#   model        agent.model            (preset in configs/models/, or inline)
+#   temperature  replicates.* per arm   (repeat_0 at 0.0, the rest at
+#                                        sampling_temperature; agent.temperature
+#                                        stays for single-run configs)
+#   seed         seed                   (arm k runs at seed + k)
+#   replicates   replicates             (this block existing = replicated run)
+#   budget       agent.max_steps
+#   memory_mode  memory_mode            (must be explicit in a replicated run;
+#                                        persistent across >1 task additionally
+#                                        needs allow_carryover: true)
+
+experiment_name: form_rules_replicated_example
+prompt_strategy: baseline          # baseline | counterexample
+seed: 42
+memory_mode: reset_each_task
+
+replicates:
+  deterministic: 1                 # reference trajectory at temperature 0.0
+  sampled: 4                       # the arms error bars come from
+  sampling_temperature: 0.7
+
+environment:
+  name: form_rules
+  base_url: http://127.0.0.1:8000
+  feedback_level: moderate
+  feedback_opacity: null           # or 0-9; sweep it with --set
+  reset_between_tasks: true
+
+tasks:
+  order_mode: fixed
+  order:
+    - organization_exception_001
+    - organization_transfer_001
+
+agent:
+  type: llm
+  model: deepseek-v4-flash         # a file in configs/models/; or
+                                   #   model: {preset: grok-4.3, temperature: 0.7}
+  max_steps: 14
+  temperature: null                # null = each arm sets its own (see replicates)
+
+logging:
+  output_dir: outputs/replicated_example
+  save_observations: true
+
+evaluation:
+  confidence_bins: 10
+  terminate_on_success: true

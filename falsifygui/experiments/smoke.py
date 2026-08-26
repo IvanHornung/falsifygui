@@ -35,7 +35,7 @@ def run_smoke_test(output_dir: str | Path | None = None) -> dict:
 
     config = ExperimentConfig(
         experiment_name="smoke_test",
-        condition="standard",
+        prompt_strategy="baseline",
         seed=0,
         memory_mode="persistent",
         environment=EnvironmentConfig(base_url="http://127.0.0.1:8000", feedback_level="moderate"),
